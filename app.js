@@ -1,11 +1,15 @@
 const STORAGE_KEY = 'casa-expenses-v1';
 
-// Ring colours on the dark azure background. Over budget is white plus the word "over".
+// Ring colours on the dark azure background. Over budget is a soft red, always with the words
+// (Debora chose Pluty's red for Casa on 27 October 2026, after a colour blind comparison in Pluty).
 const COLORS = {
   track: 'rgba(255,255,255,0.14)',
   spent: '#5CC8FF',
-  over: '#FFFFFF',
+  over: '#FF6B5E',
 };
+const OVER_BADGE = '<span class="over-badge">Over budget</span>';
+// Where the budgets saved before budgets belonged to a month are kept: before every real month.
+const BUDGET_START = '0000-00';
 
 const DEFAULT_THB_PER_EUR = 38;
 // Every expense is frozen, when it is saved, in the main currency of that day. That
@@ -67,8 +71,8 @@ const DEFAULT_CATEGORIES = [
     keywords: ['dinner','cena','wine','vino','aperitivo','gelato','cinema','museum','museo','restaurant','ristorante','coffee','caffe','bar','pranzo','lunch'] },
   { id: 'debora', label: 'Debora', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
     keywords: ['clothes','vestiti','shopping','personal','scarpe','shoes'] },
-  { id: 'extra', label: 'Extra', icon: 'M3 9h18v4H3zM5 9V7a2 2 0 012-2h2M19 9V7a2 2 0 00-2-2h-2M12 5v16M5 13v6a1 1 0 001 1h12a1 1 0 001-1v-6',
-    keywords: ['gift','regalo','extra','present'] },
+  { id: 'extra', label: 'Other', icon: 'M3 9h18v4H3zM5 9V7a2 2 0 012-2h2M19 9V7a2 2 0 00-2-2h-2M12 5v16M5 13v6a1 1 0 001 1h12a1 1 0 001-1v-6',
+    keywords: ['gift','regalo','extra','other','present'] },
 ];
 
 // The picture of each category: Phosphor icons (MIT licence), kept here so they work
@@ -113,13 +117,13 @@ let ALL_CATEGORIES = DEFAULT_CATEGORIES.slice();
 let DATA = loadData();
 let CATEGORIES = categoriesForIdentity(DATA.identity);
 // the round currency button starts on the main currency at every open, never on euro by chance
-const state = { view: 'dashboard', month: currentMonthKey(), category: null, moment: null, momentFrom: 'moments', editingId: null, displayCurrency: mainCurrency(), todayOpen: false, expPay: 'all', expWho: 'all', expFiltersOpen: false, statsPeriod: 'month', statsOffset: 0, statsRange: null, statsSel: null };
+const state = { view: 'dashboard', category: null, moment: null, momentFrom: 'moments', editingId: null, displayCurrency: mainCurrency(), todayOpen: false, expPay: 'all', expWho: 'all', expFiltersOpen: false, statsPeriod: 'month', statsOffset: 0, statsRange: null, statsPicked: false, statsSel: null };
 applySettings();
 
 function loadData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { expenses: [], budgets: {}, exchangeRate: null, lastCurrency: 'EUR', identity: null, loans: [], voiceLang: null, moments: [], dismissedRuns: [] };
+    if (!raw) return { expenses: [], budgetMonths: {}, personalBudgetMonths: {}, exchangeRate: null, lastCurrency: 'EUR', identity: null, loans: [], voiceLang: null, moments: [], dismissedRuns: [] };
     const parsed = JSON.parse(raw);
     const expenses = (parsed.expenses || []).map(e => ({
       ...e,
@@ -129,7 +133,9 @@ function loadData() {
     }));
     return {
       expenses,
-      budgets: parsed.budgets || {},
+      // the house budgets and the personal one are kept apart: only the first list is shared
+      budgetMonths: shapeBudgetMonths(parsed.budgetMonths, parsed.budgets, parsed.budgetBase, isSharedCategory),
+      personalBudgetMonths: shapeBudgetMonths(parsed.personalBudgetMonths, parsed.budgets, parsed.personalBudgetBase, (id) => !isSharedCategory(id)),
       exchangeRate: parsed.exchangeRate || null,
       lastCurrency: parsed.lastCurrency || 'EUR',
       identity: parsed.identity || null,
@@ -143,12 +149,43 @@ function loadData() {
       rates: parsed.rates || null,
       ratesBase: parsed.ratesBase || null,
       allRates: shapeAllRates(parsed.allRates),
-      personalBudgetBase: parsed.personalBudgetBase || null,
-      budgetBase: parsed.budgetBase || null,
+      // budgets saved with no connection, still to be sent to the shared house data
+      budgetsUnsent: parsed.budgetsUnsent === true,
     };
   } catch (e) {
-    return { expenses: [], budgets: {}, exchangeRate: null, lastCurrency: 'EUR', identity: null, loans: [], voiceLang: null, moments: [], dismissedRuns: [] };
+    return { expenses: [], budgetMonths: {}, personalBudgetMonths: {}, exchangeRate: null, lastCurrency: 'EUR', identity: null, loans: [], voiceLang: null, moments: [], dismissedRuns: [] };
   }
+}
+// Budgets belong to a month (v39, 2 December 2026, from Pluty v41). One entry per month that
+// was saved: { base, amounts, only }. Whatever is read, from this phone or from the shared
+// house data, is cut down to that shape. Figures saved by an older version were one set for
+// every month: they become the set every month starts from, so no figure on screen changes.
+// `keep` says which categories belong in this list: the house ones or the personal one.
+function shapeBudgetMonths(raw, oldAmounts, oldBase, keep) {
+  const code = (v) => (typeof v === 'string' && /^[A-Z]{3}$/.test(v) ? v : FIRST_MAIN_CURRENCY);
+  const amountsOf = (src) => {
+    const amounts = {};
+    if (src && typeof src === 'object') {
+      Object.keys(src).forEach(id => {
+        const value = Number(src[id]);
+        if (id.charAt(0) !== '_' && keep(id) && value > 0 && isFinite(value)) amounts[id] = value;
+      });
+    }
+    return amounts;
+  };
+  const months = {};
+  if (raw && typeof raw === 'object') {
+    Object.keys(raw).forEach(key => {
+      const entry = raw[key];
+      if (!/^\d{4}-\d{2}$/.test(key) || !entry || typeof entry !== 'object') return;
+      months[key] = { base: code(entry.base), amounts: amountsOf(entry.amounts) };
+      if (entry.only === true && key !== BUDGET_START) months[key].only = true;
+    });
+  } else {
+    const old = amountsOf(oldAmounts);
+    if (Object.keys(old).length) months[BUDGET_START] = { base: code(oldBase), amounts: old };
+  }
+  return months;
 }
 // The whole table of the last rate download, kept on this phone for Convert so it works with
 // no signal: how many units of each currency one unit of `base` buys, and when it was fetched.
@@ -161,7 +198,10 @@ function shapeAllRates(t) {
   return Object.keys(rates).length ? { base: t.base, at: t.at, rates } : null;
 }
 function saveData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA));
+  // the budgets of this month are also written the way versions before v39 read them, so a
+  // phone that is ever put back on an older version still finds its budgets
+  const old = plainBudgets();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...DATA, budgets: { ...old.amounts, ...old.personal }, budgetBase: old.base, personalBudgetBase: old.personalBase }));
 }
 
 function currentMonthKey() {
@@ -391,25 +431,34 @@ function toMain(amount, currency) {
   const rate = rateFor(currency);
   return rate ? amount / rate : amount;
 }
-// The line next to the amount in the Add and Edit sheets: what the amount is in the main
-// currency, while it is typed (from Pluty, 27 Oct 2026). Shown only for another currency with
-// a known rate. An edit that leaves amount and currency alone shows the value frozen on the
-// day it was paid, because that is the value the save keeps.
+// The currency of the line next to the amount: the first two currencies show each other, the
+// third and fourth show the main one (from Pluty v40, 2 December 2026). Null with one currency.
+function conversionTarget(currency) {
+  const main = mainCurrency();
+  return currency === main ? travelCurrencies()[0] || null : main;
+}
+// The line next to the amount in the Add and Edit sheets: what the amount is in the other
+// currency, while it is typed. Shown only with a known rate. It never changes what is saved.
+// An edit in another currency that leaves amount and currency alone shows the value frozen on
+// the day it was paid, because that is the value the save keeps. A main currency amount is
+// shown in the second currency at today's rate, because no other value was saved for it.
 function updateConversion(prefix) {
   const el = document.getElementById(prefix + '-conv');
   if (!el) return;
   const amount = parseFloat(document.getElementById(prefix + '-amount').value);
   const currency = getActiveToggle(prefix + '-currency');
   const main = mainCurrency();
+  const target = currency ? conversionTarget(currency) : null;
   let value = null;
-  if (amount > 0 && currency && currency !== main) {
+  if (amount > 0 && target) {
     const stored = prefix === 'edit' ? DATA.expenses.find(x => x.id === state.editingId) : null;
-    if (stored && stored.amount === amount && stored.currency === currency) value = mainValue(stored);
+    if (currency === main) value = rateFor(target) ? amount * rateFor(target) : null;
+    else if (stored && stored.amount === amount && stored.currency === currency) value = mainValue(stored);
     else if (rateFor(currency)) value = toMain(amount, currency);
   }
   // a long figure drops its cents rather than being cut off
-  const full = value == null ? '' : formatMoney(value, main);
-  el.textContent = value == null ? '' : '\u2248 ' + (full.length > 14 ? formatMoney(Math.round(value), main).replace(/,00(?=\D*$)/, '') : full);
+  const full = value == null ? '' : formatMoney(value, target);
+  el.textContent = value == null ? '' : '\u2248 ' + (full.length > 14 ? formatMoney(Math.round(value), target).replace(/,00(?=\D*$)/, '') : full);
   // the amount keeps room for the line only while there is one to show
   el.parentElement.classList.toggle('has-conv', value != null);
 }
@@ -495,27 +544,179 @@ function renderExchangeRateDisplay() {
 function expensesForMonth(monthKey) {
   return DATA.expenses.filter(e => e.date.slice(0, 7) === monthKey);
 }
+// The expenses of a month ("2026-11") or of a period from stats.js (its start to its end).
+function expensesIn(span) {
+  return typeof span === 'string' ? expensesForMonth(span) : statsBetween(DATA.expenses, span.start, span.end);
+}
 function expensesForCategoryMonth(catId, monthKey) {
   return expensesForMonth(monthKey).filter(e => e.category === catId);
 }
 function totalFor(list) {
   return list.reduce((sum, e) => sum + mainValue(e), 0);
 }
-// A budget is stored in the main currency of the day it was typed. The shared ones carry
-// that currency next to the figures in the same shared document, the personal one on this
-// phone, because it never leaves it.
-function budgetBase(catId) {
-  const base = isSharedCategory(catId) ? DATA.budgetBase : DATA.personalBudgetBase;
-  return base || FIRST_MAIN_CURRENCY;
+// Budgets belong to a month. DATA.budgetMonths holds the house budgets, one entry per month
+// that was saved: { base, amounts, only }. "base" is the main currency of the day the figures
+// were typed. A month with no entry of its own uses the last earlier month that has one. An
+// entry marked "only" is a one off (a bigger December): the months after it skip it and keep
+// following the month before. BUDGET_START holds the budgets saved before v39, which every
+// month starts from. DATA.personalBudgetMonths is the same list for the personal category.
+// It stays on this phone, because that category never leaves it.
+function budgetSourceIn(months, month) {
+  const keys = Object.keys(months).filter(k => k < month && !months[k].only).sort();
+  return keys.length ? keys[keys.length - 1] : null;
 }
-function budgetFor(catId) {
-  const stored = DATA.budgets[catId] || 0;
-  const bridge = bridgeRate(budgetBase(catId), mainCurrency());
+function budgetEntryIn(months, month) {
+  if (months[month]) return months[month];
+  const from = budgetSourceIn(months, month);
+  return from ? months[from] : null;
+}
+function budgetMonthsOf(catId) {
+  return isSharedCategory(catId) ? DATA.budgetMonths : DATA.personalBudgetMonths;
+}
+// The earlier month whose house budgets a month without its own follows. Null when there is none.
+function budgetSource(month) {
+  return budgetSourceIn(DATA.budgetMonths, month);
+}
+function budgetFor(catId, month = currentMonthKey()) {
+  const entry = budgetEntryIn(budgetMonthsOf(catId), month);
+  const stored = (entry && entry.amounts[catId]) || 0;
+  const bridge = stored ? bridgeRate(entry.base, mainCurrency()) : 0;
   return stored && bridge ? stored * bridge : stored;
 }
-function overallBudget() {
+// Every currency a budget is stored in, for the change of main currency.
+function budgetBases() {
+  return [DATA.budgetMonths, DATA.personalBudgetMonths].flatMap(months => Object.keys(months).map(k => months[k].base));
+}
+// The budgets of this month as one plain set, the way versions before v39 kept them.
+function plainBudgets() {
+  const month = currentMonthKey();
+  const house = budgetEntryIn(DATA.budgetMonths || {}, month);
+  const own = budgetEntryIn(DATA.personalBudgetMonths || {}, month);
+  return { amounts: house ? { ...house.amounts } : {}, base: house ? house.base : null, personal: own ? { ...own.amounts } : {}, personalBase: own ? own.base : null };
+}
+// Writes the figures of one month into one list, typed in the currency `base`.
+// "on": they start in this month. Later months follow, except a one off.
+// "only": this month alone. The month after keeps the budgets it had.
+function setBudgetMonth(months, month, amounts, mode, base = mainCurrency()) {
+  if (mode === 'only') {
+    // the first later month that follows this one: one off months in between have their own figures
+    let heir = shiftMonth(month, 1);
+    while (months[heir] && months[heir].only) heir = shiftMonth(heir, 1);
+    const after = months[heir] ? null : budgetEntryIn(months, heir);
+    const started = months[month] && !months[month].only;
+    months[month] = { base, amounts, only: true };
+    // this month was where the budgets started: the month that followed it takes them over as they were
+    if (started && after) months[heir] = { base: after.base, amounts: { ...after.amounts } };
+  } else {
+    Object.keys(months).forEach(k => { if (k > month && !months[k].only) delete months[k]; });
+    months[month] = { base, amounts };
+  }
+}
+// Saves the budgets typed for one month, in the main currency of today. The house figures go
+// to the shared house data, the personal one stays on this phone.
+function saveBudgets(month, amounts, mode) {
+  const pick = (keep) => {
+    const clean = {};
+    Object.keys(amounts).forEach(id => { const v = Number(amounts[id]); if (keep(id) && v > 0 && isFinite(v)) clean[id] = v; });
+    return clean;
+  };
+  setBudgetMonth(DATA.budgetMonths, month, pick(isSharedCategory), mode);
+  if (CATEGORIES.some(c => !isSharedCategory(c.id))) setBudgetMonth(DATA.personalBudgetMonths, month, pick((id) => !isSharedCategory(id)), mode);
+  // with no connection to the shared house data the figures wait on this phone, and go out
+  // when the shared document next arrives, instead of being replaced by it
+  if (FIREBASE_READY && !firestoreFns) DATA.budgetsUnsent = true;
+  saveData();
+  if (FIREBASE_READY) saveSharedBudgets(sharedBudgetDoc());
+}
+// What goes into the shared budgets document. The house budgets by month travel as one text
+// field ("_months"), like the settings, so no new Firestore rule is needed. Next to it the
+// budgets of this month stay as plain figures with "_budgetBase", the way a phone on a version
+// before v39 reads them. "_flat" repeats those plain figures: when the two differ, a phone on
+// an older version has changed the budgets. The personal category is never in this document.
+function sharedBudgetDoc() {
+  const now = budgetEntryIn(DATA.budgetMonths, currentMonthKey());
+  const flat = {};
+  ALL_CATEGORIES.filter(c => isSharedCategory(c.id)).forEach(c => { flat[c.id] = (now && now.amounts[c.id]) || 0; });
+  const base = now ? now.base : mainCurrency();
+  return { ...flat, _budgetBase: base, _months: JSON.stringify(DATA.budgetMonths), _flat: JSON.stringify({ base, amounts: flat }) };
+}
+// True when two sets of plain budgets say the same: the same figures above zero, in the same currency.
+function sameBudgets(a, b) {
+  const ids = Object.keys({ ...a.amounts, ...b.amounts });
+  if (!ids.every(id => (a.amounts[id] || 0) === (b.amounts[id] || 0))) return false;
+  return !ids.length || a.base === b.base;
+}
+let plainBudgetsSentFor = null;
+// The shared budgets document arrived. Returns true when this phone has to write it back.
+function receiveSharedBudgets(flat, flatBase, monthsJson, mirrorJson) {
+  const parse = (json) => { try { return typeof json === 'string' ? JSON.parse(json) : null; } catch (e) { return null; } };
+  // Only the house categories of today are compared. The plain figure of a category that was
+  // removed stays in the shared document for ever (it is written with merge), and must never
+  // read as a change made by a phone on an older version.
+  const known = (id) => isSharedCategory(id) && ALL_CATEGORIES.some(c => c.id === id);
+  const plainOf = (amounts, base) => shapeBudgetMonths(null, amounts, base, known)[BUDGET_START] || { base: FIRST_MAIN_CURRENCY, amounts: {} };
+  if (DATA.budgetsUnsent) {
+    // budgets saved here with no connection: they are the newest, so they are sent now
+    delete DATA.budgetsUnsent;
+    saveData();
+    return true;
+  }
+  const months = parse(monthsJson);
+  if (!months || typeof months !== 'object') {
+    // no phone has saved budgets by month yet: the one set is where every month starts
+    DATA.budgetMonths = shapeBudgetMonths(null, flat, flatBase, isSharedCategory);
+    saveData();
+    return false;
+  }
+  DATA.budgetMonths = shapeBudgetMonths(months, null, null, isSharedCategory);
+  const month = currentMonthKey();
+  const plain = plainOf(flat, flatBase);
+  const mirror = parse(mirrorJson);
+  const seen = mirror && typeof mirror === 'object' ? plainOf(mirror.amounts, mirror.base) : null;
+  let send = false;
+  if (!seen || !sameBudgets(plain, seen)) {
+    // a phone on an older version changed the budgets: it wrote the plain figures only. Its
+    // change is taken as "from this month on", so no finished month changes its result.
+    setBudgetMonth(DATA.budgetMonths, month, plain.amounts, 'on', plain.base);
+    send = true;
+  } else {
+    // a new month began and the plain figures still show the month before: they are written
+    // again for the older version, once per month and per start of the app
+    const entry = budgetEntryIn(DATA.budgetMonths, month);
+    const now = entry ? plainOf(entry.amounts, entry.base) : { base: plain.base, amounts: {} };
+    if (!sameBudgets(now, plain) && plainBudgetsSentFor !== month) send = true;
+  }
+  if (send) plainBudgetsSentFor = month;
+  saveData();
+  return send;
+}
+function overallBudget(month = currentMonthKey()) {
   // house budget only: the personal Debora category never counts in the overall wheel
-  return CATEGORIES.filter(c => isSharedCategory(c.id)).reduce((sum, c) => sum + budgetFor(c.id), 0);
+  return CATEGORIES.filter(c => isSharedCategory(c.id)).reduce((sum, c) => sum + budgetFor(c.id, month), 0);
+}
+// What counts against the overall budget: only the spending in categories that have a
+// budget. A category without one has no limit to break (Pluty's rule A, 27 October 2026).
+function budgetedSpent(monthKey) {
+  const withBudget = CATEGORIES.filter(c => isSharedCategory(c.id) && budgetFor(c.id, monthKey) > 0).map(c => c.id);
+  return totalFor(expensesForMonth(monthKey).filter(e => withBudget.includes(e.category)));
+}
+// The budget figures of the month on screen, for the house or for one category. Null when
+// there is no budget, or when the dates are a year or picked ones. Home, Stats and a category
+// all read them here, so they can never disagree.
+function budgetFacts(catId = null) {
+  const month = periodMonth();
+  const budget = month ? (catId ? budgetFor(catId, month) : overallBudget(month)) : 0;
+  if (!(budget > 0)) return null;
+  const used = catId ? totalFor(expensesForCategoryMonth(catId, month)) : budgetedSpent(month);
+  // a budget on only some categories names the budget, so the figure never reads as a sum of the total
+  const partial = !catId && Math.abs(used - totalFor(expensesForMonth(month).filter(e => isSharedCategory(e.category)))) > 0.005;
+  const over = used > budget;
+  let label;
+  if (state.statsPeriod !== 'month') label = over ? (partial ? 'Over budget this month' : 'Over this month') : (partial ? 'Budget left this month' : 'Left this month');
+  else if (over) label = partial ? 'Over budget' : 'Over';
+  else if (month < currentMonthKey()) label = 'Under budget';
+  else label = partial ? 'Budget left' : 'Left';
+  return { budget, used, left: budget - used, over, partial, label };
 }
 // House spending only: the personal category never counts in a house total.
 function sharedExpensesOn(iso) {
@@ -554,14 +755,21 @@ function monthPace(monthKey, spent) {
   const days = new Date(y, m, 0).getDate();
   const current = currentMonthKey();
   const isCurrent = monthKey === current;
-  const daysSoFar = isCurrent ? new Date().getDate() : (monthKey < current ? days : 0);
+  // In the month the first house expense was saved, the count begins on that day, so a first
+  // expense on the 15th is not spread over 15 days (from Pluty, 27 Oct 2026). The personal
+  // category never shapes a shared figure, and a day still to come is not a first day.
+  const today = todayISO();
+  const first = DATA.expenses.filter(e => isSharedCategory(e.category) && e.date <= today)
+    .reduce((min, e) => (!min || e.date < min ? e.date : min), '');
+  const startDay = first && first.slice(0, 7) === monthKey ? Number(first.slice(8, 10)) : 1;
+  const daysSoFar = isCurrent ? Math.max(1, new Date().getDate() - startDay + 1) : (monthKey < current ? days - startDay + 1 : 0);
   return { isCurrent, days, daysSoFar, averagePerDay: daysSoFar > 0 ? spent / daysSoFar : null };
 }
-// The house expenses of one month, newest day first, each day with its total.
+// The house expenses of one month or period, newest day first, each day with its total.
 // `pay` is 'all', 'card' or 'cash'. `who` is 'all' or a person's id.
 // Shared categories only, like every house total: the personal category stays out.
-function expensesByDay(monthKey, pay = 'all', who = 'all') {
-  const list = expensesForMonth(monthKey)
+function expensesByDay(span, pay = 'all', who = 'all') {
+  const list = expensesIn(span)
     .filter(e => isSharedCategory(e.category))
     .filter(e => pay === 'all' || e.payment === pay)
     .filter(e => who === 'all' || (e.paidBy || 'debora') === who);
@@ -655,11 +863,12 @@ async function startSharedSync() {
     onSnapshot(doc(firestoreDb, 'meta', 'budgets'), (snap) => {
       // the same document also carries the shared settings (categories, people, currencies)
       // as one text field, so no new Firestore rule is needed
-      const { _settings, _budgetBase, ...budgets } = snap.exists() ? snap.data() : {};
-      DATA.budgets = { ...DATA.budgets, ...budgets };
+      const { _settings, _budgetBase, _months, _flat, ...budgets } = snap.exists() ? snap.data() : {};
       // the currency the shared budgets were typed in arrives with them, in the same write
-      DATA.budgetBase = typeof _budgetBase === 'string' && /^[A-Z]{3}$/.test(_budgetBase) ? _budgetBase : FIRST_MAIN_CURRENCY;
+      // the settings first: the budgets are read against the categories of today
       if (typeof _settings === 'string') receiveSharedSettings(_settings);
+      const writeBack = receiveSharedBudgets(budgets, _budgetBase, _months, _flat);
+      if (writeBack) saveSharedBudgets(sharedBudgetDoc());
       renderCurrentView();
     });
     onSnapshot(collection(firestoreDb, 'loans'), (snapshot) => {
@@ -968,8 +1177,9 @@ function openCategory(catId) {
 function dialSVG(spent, budget) {
   const size = 220, stroke = 14, r = (size - stroke) / 2, c = 2 * Math.PI * r, m = size / 2;
   const pct = budget > 0 ? Math.min(spent / budget, 1) : 0;
+  const tone = budget > 0 && spent > budget ? COLORS.over : '#FFFFFF';
   const arc = pct > 0
-    ? `<circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="#FFFFFF" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * pct).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${m} ${m})"/>`
+    ? `<circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${tone}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * pct).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${m} ${m})"/>`
     : '';
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
     <circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="rgba(7,22,43,0.35)" stroke-width="${stroke}"/>
@@ -990,8 +1200,18 @@ function miniRingSVG(spent, budget, color) {
   </svg>`;
 }
 
+// The line inside a ring: "spent in November", "spent this week" with its dates under it.
+function periodSub(frame) {
+  if (frame.period === 'month') return `spent in ${monthLabelShort(frame.start.slice(0, 7))}`;
+  const low = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+  const dates = low(periodDates(frame));
+  return escapeHTML(low(frame.cap)) + (dates ? `<small class="dial-note">${escapeHTML(dates)}</small>` : '');
+}
+
 function renderDashboard() {
-  document.getElementById('month-label').textContent = monthLabelShort(state.month);
+  const frame = statsCurrentFrame();
+  const inMonth = state.statsPeriod === 'month';
+  renderPeriod(frame);
   const who = PEOPLE.find(p => p.id === DATA.identity);
   document.getElementById('profile-initial').textContent = who ? who.label.charAt(0) : '';
   // a coloured letter gets the dark ink and a soft white ring, so the button never melts into the sky blue behind it
@@ -1000,46 +1220,65 @@ function renderDashboard() {
   letterBtn.style.background = tone;
   letterBtn.style.color = tone ? AVATAR_INK : '';
   letterBtn.style.boxShadow = tone ? '0 0 0 2px rgba(255, 255, 255, 0.7)' : '';
-  const totalSpent = totalFor(expensesForMonth(state.month).filter(e => isSharedCategory(e.category)));
-  const totalBudget = overallBudget();
-  const pace = monthPace(state.month, totalSpent);
-  const isOver = totalBudget > 0 && totalSpent > totalBudget;
-  const pctText = totalBudget > 0 ? Math.round(totalSpent / totalBudget * 100) + '%' : '';
+  const totalSpent = totalFor(expensesIn(frame).filter(e => isSharedCategory(e.category)));
+  // with a budget on only some categories, its label names the budget, so it never reads as
+  // a sum of the big number
+  const facts = budgetFacts();
+  // the ring is measured against the budget only in Month: budgets are monthly
+  const totalBudget = inMonth && facts ? facts.budget : 0;
+  const average = inMonth ? monthPace(periodMonth(), totalSpent).averagePerDay : frame.period === 'day' ? null : periodAverage(frame, totalSpent);
+  const averageLabel = frame.period === 'week' ? 'Daily average this week' : 'Daily average';
+  // the big number is everything spent; the ring, Left and Over count only the categories with a budget
+  const counted = totalBudget > 0 ? facts.used : totalSpent;
+  const partial = totalBudget > 0 && facts.partial;
+  const isOver = totalBudget > 0 && facts.over;
+  const pctText = totalBudget > 0 ? Math.round(counted / totalBudget * 100) + '%' : '';
   const heroAmount = displayAmount(totalSpent);
-  const leftLabel = isOver ? 'Over' : 'Left';
-  const leftAmount = displayAmount(Math.abs(totalBudget - totalSpent));
-  let sub = `spent in ${monthLabelShort(state.month)}`;
-  if (isOver) sub = `${leftAmount} over ${displayAmount(totalBudget)}`;
+  const leftAmount = facts ? displayAmount(Math.abs(facts.left)) : '';
+  const budgeted = CATEGORIES.filter(c => isSharedCategory(c.id) && budgetFor(c.id, periodMonth() || currentMonthKey()) > 0);
+  const budgetScope = budgeted.length === 1 ? escapeHTML(budgeted[0].label) : `${budgeted.length} categories`;
+  let sub = periodSub(frame);
+  // with a budget on only some categories, the line says how much of the budget is used and on what
+  if (totalBudget > 0 && partial) sub = `${sub}<small class="dial-note">${displayAmount(counted)} of ${displayAmount(totalBudget)} budget on ${budgetScope}</small>`;
+  // over budget: the badge says it and the facts give the amount, so the line only names the budget
+  else if (isOver) sub = `of ${displayAmount(totalBudget)}`;
   else if (totalBudget > 0) sub = `${pctText} of ${displayAmount(totalBudget)}`;
 
   const hero = document.getElementById('overall-wheel');
-  // the dial is one button, so its spoken label has to carry the numbers it shows
-  const spoken = [`Spent in ${monthLabel(state.month)}: ${heroAmount}${pctText ? `, ${pctText} of the budget` : ''}`];
-  if (totalBudget > 0) spoken.push(`${leftLabel}: ${leftAmount}`);
-  if (pace.averagePerDay !== null) spoken.push(`Average a day: ${displayAmount(pace.averagePerDay)}`);
+  // the dial is one button, so its spoken label has to carry the numbers it shows,
+  // with a partial budget the percent belongs to the budget line, not to the total
+  const spoken = [`${inMonth ? `Spent in ${monthLabel(periodMonth())}` : [frame.cap, periodDates(frame)].filter(Boolean).join(', ')}: ${heroAmount}${pctText && !partial ? `, ${pctText} of the budget` : ''}`];
+  if (totalBudget > 0 && partial) spoken.push(`${displayAmount(counted)} of ${displayAmount(totalBudget)} budget on ${budgeted.length === 1 ? budgeted[0].label : `${budgeted.length} categories`}`);
+  if (facts) spoken.push(`${facts.label}: ${leftAmount}`);
+  if (average !== null && totalSpent > 0) spoken.push(`${averageLabel}: ${displayAmount(average)}`);
   hero.setAttribute('aria-label', spoken.join('. ') + '. Opens the spending breakdown.');
   hero.innerHTML = `
-    ${dialSVG(totalSpent, totalBudget)}
+    ${dialSVG(counted, totalBudget)}
     <div class="dial-in">
       <div class="dial-amount ${heroAmount.length > 8 ? 'long' : ''}">${splitAmountHTML(heroAmount)}</div>
       <div class="dial-sub">${sub}</div>
+      ${isOver ? OVER_BADGE : ''}
     </div>
   `;
-  document.getElementById('home-facts').innerHTML = `
-    ${totalBudget > 0 ? `<div><span>${leftLabel}</span><strong>${leftAmount}</strong></div>` : ''}
-    ${pace.averagePerDay !== null ? `<div><span>Average a day</span><strong>${displayAmount(pace.averagePerDay)}</strong></div>` : ''}
+  const factsBox = document.getElementById('home-facts');
+  factsBox.innerHTML = `
+    ${facts ? `<div><span>${facts.label}</span><strong>${leftAmount}</strong></div>` : ''}
+    ${average !== null && totalSpent > 0 ? `<div><span>${averageLabel}</span><strong>${displayAmount(average)}</strong></div>` : ''}
   `;
+  // no budget and nothing spent: no empty band under the dial
+  factsBox.classList.toggle('hidden', !factsBox.querySelector('div'));
 
-  // today only means something in the month we are in
+  // today only means something in a period that is still running. In Day the ring already says it
   const todayCard = document.getElementById('today-card');
-  todayCard.classList.toggle('hidden', !pace.isCurrent);
-  if (pace.isCurrent) renderTodayCard(todayCard);
+  const showToday = frame.current && !state.statsPicked && frame.period !== 'day';
+  todayCard.classList.toggle('hidden', !showToday);
+  if (showToday) renderTodayCard(todayCard);
 
   const grid = document.getElementById('category-grid');
   grid.innerHTML = '';
   CATEGORIES.forEach(cat => {
-    const spent = totalFor(expensesForCategoryMonth(cat.id, state.month));
-    const budget = budgetFor(cat.id);
+    const spent = totalFor(expensesIn(frame).filter(e => e.category === cat.id));
+    const budget = inMonth ? budgetFor(cat.id, periodMonth()) : 0;
     const over = budget > 0 && spent > budget;
     const amount = displayAmount(spent);
     const card = document.createElement('button');
@@ -1110,14 +1349,18 @@ function renderExpenseFilters() {
 }
 
 function renderExpenses() {
-  const month = monthLabelShort(state.month);
-  document.getElementById('exp-month-label').textContent = month;
-  const all = expensesByDay(state.month);
+  const frame = statsCurrentFrame();
+  const inMonth = state.statsPeriod === 'month';
+  const month = inMonth ? monthLabelShort(periodMonth()) : '';
+  const cap = inMonth ? `Spent in ${month}` : frame.cap;
+  const dates = periodDates(frame);
+  renderPeriod(frame);
+  const all = expensesByDay(frame);
   const total = all.reduce((sum, d) => sum + d.total, 0);
   const count = all.reduce((n, d) => n + d.items.length, 0);
   const amount = displayAmount(total);
   document.getElementById('exp-hero').innerHTML = `
-    <div class="exp-cap">Spent in ${month}</div>
+    <div class="exp-cap">${escapeHTML(cap)}${dates ? `<small class="exp-dates">${escapeHTML(dates)}</small>` : ''}</div>
     <div class="exp-amount ${amount.length > 9 ? 'long' : ''}">${splitAmountHTML(amount)}</div>
     <span class="exp-pill">${count === 1 ? '1 expense' : `${count} expenses`}</span>
   `;
@@ -1126,12 +1369,12 @@ function renderExpenses() {
   const holder = document.getElementById('expenses-days');
   holder.innerHTML = '';
   const filtering = state.expPay !== 'all' || state.expWho !== 'all';
-  const days = filtering ? expensesByDay(state.month, state.expPay, state.expWho) : all;
+  const days = filtering ? expensesByDay(frame, state.expPay, state.expWho) : all;
   // the small bar that appears after scrolling always matches the list under it:
   // the month (or the filters) until the first day reaches it, then the day under it
   const sticky = document.getElementById('exp-sticky');
   sticky.dataset.amount = amount;
-  sticky.dataset.cap = `Spent in ${month}`;
+  sticky.dataset.cap = cap;
   if (filtering) {
     const fTotal = days.reduce((sum, d) => sum + d.total, 0);
     const fCount = days.reduce((n, d) => n + d.items.length, 0);
@@ -1145,7 +1388,8 @@ function renderExpenses() {
   if (days.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'exp-empty';
-    empty.textContent = filtering ? 'No expense matches these filters.' : `Nothing logged for the house in ${month} yet.`;
+    // "yet" only fits a period that is still running
+    empty.textContent = filtering ? 'No expense matches these filters.' : !inMonth ? 'No expenses for the house in this period.' : frame.current ? `No expenses for the house in ${month} yet.` : `No expenses for the house in ${month}.`;
     holder.appendChild(empty);
   }
   days.forEach(day => {
@@ -1185,8 +1429,6 @@ function stickyFollowsDay() {
 }
 
 function wireExpenses() {
-  document.getElementById('exp-month-prev').addEventListener('click', () => { state.month = shiftMonth(state.month, -1); renderExpenses(); });
-  document.getElementById('exp-month-next').addEventListener('click', () => { state.month = shiftMonth(state.month, 1); renderExpenses(); });
   document.getElementById('btn-filter').addEventListener('click', () => { state.expFiltersOpen = !state.expFiltersOpen; renderExpenseFilters(); });
   document.getElementById('exp-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   // once the big number has scrolled away, a small bar keeps the total and a way back up
@@ -1269,31 +1511,36 @@ function todayRowEl(e) {
 function renderCategoryView() {
   const cat = CATEGORIES.find(c => c.id === state.category);
   document.getElementById('category-title').textContent = cat.label;
-  const list = expensesForCategoryMonth(cat.id, state.month).sort((a, b) => b.date.localeCompare(a.date));
+  const frame = statsCurrentFrame();
+  const inMonth = state.statsPeriod === 'month';
+  const list = expensesIn(frame).filter(e => e.category === cat.id).sort((a, b) => b.date.localeCompare(a.date));
   const spent = totalFor(list);
-  const budget = budgetFor(cat.id);
+  // the personal category has its own budget and never the house one
+  const facts = budgetFacts(cat.id);
+  const budget = inMonth && facts ? facts.budget : 0;
   const isOver = budget > 0 && spent > budget;
   const amount = displayAmount(spent);
-  const month = monthLabelShort(state.month);
+  const month = inMonth ? monthLabelShort(periodMonth()) : '';
 
-  let sub = `spent in ${month}`;
-  if (isOver) sub = `${displayAmount(spent - budget)} over ${displayAmount(budget)}`;
+  let sub = periodSub(frame);
+  if (isOver) sub = `of ${displayAmount(budget)}`;
   else if (budget > 0) sub = `${Math.round((spent / budget) * 100)}% of ${displayAmount(budget)}`;
   const wheel = document.getElementById('category-wheel');
   wheel.innerHTML = `<div class="ring cat-ring" style="width:188px;height:188px;">
-    ${ringSVG(188, 13, spent, budget, { ...COLORS, spent: categoryTone(cat) })}
+    ${ringSVG(188, 13, inMonth ? spent : 0, budget, { ...COLORS, spent: categoryTone(cat) })}
     <div class="dial-in">
       <div class="dial-amount ${amount.length > 8 ? 'long' : ''}">${splitAmountHTML(amount)}</div>
       <div class="dial-sub">${sub}</div>
+      ${isOver ? OVER_BADGE : ''}
     </div>
   </div>`;
   wheel.setAttribute('role', 'img');
-  wheel.setAttribute('aria-label', `${cat.label}, ${amount}, ${sub}`);
+  wheel.setAttribute('aria-label', `${cat.label}, ${amount}, ${isOver ? 'over budget, ' : ''}${sub.replace('<small class="dial-note">', ', ').replace('</small>', '')}`);
 
   const cardTotal = totalFor(list.filter(e => e.payment === 'card'));
   const cashTotal = totalFor(list.filter(e => e.payment === 'cash'));
   document.getElementById('category-facts').innerHTML = `
-    ${budget > 0 ? `<div><span>${isOver ? 'Over' : 'Left'}</span><strong>${displayAmount(Math.abs(budget - spent))}</strong></div>` : ''}
+    ${facts ? `<div><span>${facts.label}</span><strong>${displayAmount(Math.abs(facts.left))}</strong></div>` : ''}
     <div><span>Card</span><strong>${displayAmount(cardTotal)}</strong></div>
     <div><span>Cash</span><strong>${displayAmount(cashTotal)}</strong></div>
   `;
@@ -1304,7 +1551,7 @@ function renderCategoryView() {
     const empty = document.createElement('p');
     empty.className = 'exp-empty';
     // "yet" only fits a month that is still running
-    empty.textContent = state.month === currentMonthKey() ? `Nothing in ${cat.label} in ${month} yet.` : `Nothing in ${cat.label} in ${month}.`;
+    empty.textContent = !inMonth ? `Nothing in ${cat.label} in this period.` : frame.current ? `Nothing in ${cat.label} in ${month} yet.` : `Nothing in ${cat.label} in ${month}.`;
     holder.appendChild(empty);
     return;
   }
@@ -1347,9 +1594,9 @@ function expenseRowEl(e) {
 
 // The Stats tab (renderAnalysis) lives in stats.js.
 
-function buildWhoPaidCard(monthKey) {
+function buildWhoPaidCard(span) {
   const sharedIds = new Set(CATEGORIES.filter(c => isSharedCategory(c.id)).map(c => c.id));
-  const list = expensesForMonth(monthKey).filter(e => sharedIds.has(e.category));
+  const list = expensesIn(span).filter(e => sharedIds.has(e.category));
   const totals = {};
   PEOPLE.forEach(p => { totals[p.id] = 0; });
   list.forEach(e => { totals[e.paidBy] = (totals[e.paidBy] || 0) + mainValue(e); });
@@ -1365,16 +1612,16 @@ function buildWhoPaidCard(monthKey) {
 
   return `
     <div class="who-paid-card">
-      <h3>Who paid the house this month</h3>
+      <h3>Who paid for the house</h3>
       <div class="who-paid-bar">${segments}</div>
       <div class="who-paid-stats">${stats}</div>
     </div>
   `;
 }
 
-function buildSpendSummaryHTML(monthKey) {
+function buildSpendSummaryHTML(span) {
   const rows = CATEGORIES.filter(c => isSharedCategory(c.id)).map(cat => {
-    const list = expensesForCategoryMonth(cat.id, monthKey);
+    const list = expensesIn(span).filter(e => e.category === cat.id);
     const spent = totalFor(list);
     const byPerson = {};
     PEOPLE.forEach(p => { byPerson[p.id] = 0; });
@@ -1391,12 +1638,12 @@ function buildSpendSummaryHTML(monthKey) {
     `;
   }).join('');
 
-  return `${buildWhoPaidCard(monthKey)}<div class="summary-list">${rows}</div>`;
+  return `${buildWhoPaidCard(span)}<div class="summary-list">${rows}</div>`;
 }
 
 function openSpendSummary() {
-  document.getElementById('spend-summary-title').textContent = `Spending in ${monthLabel(state.month)}`;
-  document.getElementById('spend-summary-content').innerHTML = buildSpendSummaryHTML(state.month);
+  document.getElementById('spend-summary-title').textContent = state.statsPeriod === 'month' ? `Spent in ${monthLabel(periodMonth())}` : statsCurrentFrame().cap;
+  document.getElementById('spend-summary-content').innerHTML = buildSpendSummaryHTML(statsCurrentFrame());
   document.getElementById('modal-spend-summary').classList.remove('hidden');
 }
 
@@ -1653,20 +1900,113 @@ function closeEditModal() {
   state.editingId = null;
 }
 
+// The Budgets sheet works on one month at a time. It opens on the month on screen in Home,
+// Expenses or Stats, and on this month when the dates are a year or picked ones.
+// Figures typed for a month and not saved yet are kept while the sheet is open, so a look at
+// another month never loses them.
+const budgetSheet = { month: null, mode: 'on', drafts: {}, shown: null };
 function openBudgetsModal() {
   renderExchangeRateDisplay();
+  // one title, one job, as in Pluty: the rates are shown and updated in Settings, and Save stays
+  // in reach. An older cached index.html keeps the sheet it has.
+  const title = document.getElementById('budgets-title');
+  if (title) {
+    title.textContent = 'Monthly budgets';
+    document.querySelector('#modal-budgets .modal-subheading').classList.add('hidden');
+    document.getElementById('exchange-rate-display').classList.add('hidden');
+  }
+  budgetSheet.drafts = {};
+  showBudgetMonth(periodMonth() || currentMonthKey());
+  document.getElementById('modal-budgets').classList.remove('hidden');
+}
+// The month in a sentence: its name alone in the year we are in, with the year otherwise.
+function budgetMonthName(key) {
+  const [y, m] = key.split('-').map(Number);
+  return y === new Date().getFullYear() ? new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long' }) : monthLabel(key);
+}
+// The arrows of the sheet go back to the first month with an expense or a budget, and a year ahead.
+function budgetMonthSpan() {
+  const now = currentMonthKey();
+  const first = DATA.expenses.reduce((min, e) => (e.date.slice(0, 7) < min ? e.date.slice(0, 7) : min), now);
+  const saved = Object.keys({ ...DATA.budgetMonths, ...DATA.personalBudgetMonths }).filter(k => k !== BUDGET_START).sort()[0];
+  return { first: saved && saved < first ? saved : first, last: shiftMonth(now, 12) };
+}
+// What the line under the month says: a finished month in red, a month that follows another
+// one, or what Save will do.
+function budgetNote(month, mode) {
+  const name = budgetMonthName(month);
+  if (month < currentMonthKey()) return { warn: true, text: `${name} is over. A change here changes its result.` };
+  const from = DATA.budgetMonths[month] ? null : budgetSource(month);
+  if (from && from !== BUDGET_START) return { warn: false, text: `${name} has no budgets yet, so it uses ${budgetMonthName(from)}’s.` };
+  return { warn: false, text: mode === 'only' ? `These budgets are for ${name} only.` : `These budgets start in ${name}.` };
+}
+function showBudgetMonth(month) {
+  const span = budgetMonthSpan();
+  budgetSheet.month = month < span.first ? span.first : month > span.last ? span.last : month;
+  const own = DATA.budgetMonths[budgetSheet.month] || DATA.personalBudgetMonths[budgetSheet.month];
+  const past = budgetSheet.month < currentMonthKey();
+  const draft = budgetSheet.drafts[budgetSheet.month];
+  // a finished month is changed alone, so the months after it keep their result
+  const savedMode = past || (own && own.only) ? 'only' : 'on';
+  budgetSheet.mode = past ? 'only' : draft ? draft.mode : savedMode;
+  budgetSheet.shown = { mode: savedMode, values: {} };
   const wrap = document.getElementById('budget-fields');
   wrap.innerHTML = '';
   CATEGORIES.forEach(cat => {
+    const saved = String(Math.round(budgetFor(cat.id, budgetSheet.month) * 100) / 100 || '');
     const row = document.createElement('div');
     row.className = 'budget-field';
     row.innerHTML = `
       <label for="budget-${cat.id}">${escapeHTML(cat.label)}</label>
-      <span class="setup-money"><input type="number" id="budget-${cat.id}" min="0" step="any" inputmode="decimal" value="${Math.round(budgetFor(cat.id) * 100) / 100 || ''}"><i aria-hidden="true">${mainCurrency()}</i></span>
+      <span class="setup-money"><input type="number" id="budget-${cat.id}" min="0" step="any" inputmode="decimal" value="${escapeHTML(draft ? draft.values[cat.id] || '' : saved)}"><i aria-hidden="true">${mainCurrency()}</i></span>
     `;
     wrap.appendChild(row);
+    budgetSheet.shown.values[cat.id] = saved;
   });
-  document.getElementById('modal-budgets').classList.remove('hidden');
+  // an older cached index.html has no month pill in this sheet: it then works on this month, like before
+  const label = document.getElementById('budget-month-label');
+  if (!label) return;
+  label.textContent = monthLabelShort(budgetSheet.month);
+  [['budget-prev', -1, 'Previous month', budgetSheet.month > span.first], ['budget-next', 1, 'Next month', budgetSheet.month < span.last]].forEach(([id, dir, word, open]) => {
+    const btn = document.getElementById(id);
+    btn.disabled = !open;
+    btn.setAttribute('aria-label', `${word}, ${monthLabel(shiftMonth(budgetSheet.month, dir))}`);
+  });
+  // a finished month shows the only choice it has
+  const short = monthLabelShort(budgetSheet.month);
+  const onBtn = document.querySelector('#budget-mode [data-value="on"]');
+  onBtn.disabled = past;
+  onBtn.textContent = `${short} on`;
+  document.querySelector('#budget-mode [data-value="only"]').textContent = `Only ${short}`;
+  showBudgetMode();
+}
+// Keeps what is typed for the month on screen when it differs from what is saved. True when it does.
+function keepBudgetDraft() {
+  const values = {};
+  CATEGORIES.forEach(cat => { const el = document.getElementById(`budget-${cat.id}`); values[cat.id] = el ? String(el.value).trim() : ''; });
+  const same = budgetSheet.mode === budgetSheet.shown.mode && CATEGORIES.every(cat => (parseFloat(values[cat.id]) || 0) === (parseFloat(budgetSheet.shown.values[cat.id]) || 0));
+  if (same) delete budgetSheet.drafts[budgetSheet.month];
+  else budgetSheet.drafts[budgetSheet.month] = { mode: budgetSheet.mode, values };
+  return !same;
+}
+// An arrow of the sheet: the month left behind keeps its typed figures and says it is not saved.
+function stepBudgetMonth(dir) {
+  const from = budgetSheet.month;
+  const unsaved = keepBudgetDraft();
+  showBudgetMonth(shiftMonth(from, dir));
+  if (unsaved && budgetSheet.month !== from) showToast(`${budgetMonthName(from)} not saved yet`);
+}
+function showBudgetMode() {
+  document.querySelectorAll('#budget-mode .toggle-btn').forEach(b => {
+    const on = b.dataset.value === budgetSheet.mode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const el = document.getElementById('budget-note');
+  if (!el) return;
+  const note = budgetNote(budgetSheet.month, budgetSheet.mode);
+  el.textContent = note.text;
+  el.classList.toggle('warn', note.warn);
 }
 
 function registerServiceWorker() {
@@ -1719,8 +2059,6 @@ function finishInit() {
 
   document.getElementById('btn-back').addEventListener('click', () => { showView('dashboard'); renderDashboard(); });
   document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => { showView(btn.dataset.view); renderCurrentView(); }));
-  document.getElementById('month-prev').addEventListener('click', () => { state.month = shiftMonth(state.month, -1); renderCurrentView(); });
-  document.getElementById('month-next').addEventListener('click', () => { state.month = shiftMonth(state.month, 1); renderCurrentView(); });
 
   document.getElementById('fab-add').addEventListener('click', () => {
     if (state.view === 'loans') openLoanModal();
@@ -1813,27 +2151,21 @@ function finishInit() {
     if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openSpendSummary(); }
   });
   document.getElementById('btn-close-spend-summary').addEventListener('click', () => document.getElementById('modal-spend-summary').classList.add('hidden'));
+  // optional: an older cached index.html has no month pill and no "Save for" in the Budgets sheet
+  document.getElementById('budget-prev')?.addEventListener('click', () => stepBudgetMonth(-1));
+  document.getElementById('budget-next')?.addEventListener('click', () => stepBudgetMonth(1));
+  document.querySelectorAll('#budget-mode .toggle-btn').forEach(b => b.addEventListener('click', () => { if (b.disabled) return; budgetSheet.mode = b.dataset.value; showBudgetMode(); }));
   document.getElementById('form-budgets').addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const sharedValues = {};
-    CATEGORIES.forEach(cat => {
-      const value = parseFloat(document.getElementById(`budget-${cat.id}`).value) || 0;
-      DATA.budgets[cat.id] = value;
-      if (isSharedCategory(cat.id)) sharedValues[cat.id] = value;
-    });
-    // every budget on the form is now typed in the main currency of today. For the shared
-    // ones that fact goes out in the same write as the figures, so the other phone never
-    // reads new figures against the old currency.
-    const main = mainCurrency();
-    if (CATEGORIES.some(c => !isSharedCategory(c.id))) DATA.personalBudgetBase = main;
-    if (Object.keys(sharedValues).length) {
-      DATA.budgetBase = main;
-      if (FIREBASE_READY) saveSharedBudgets({ ...sharedValues, _budgetBase: main });
-    }
-    saveData();
+    const typed = {};
+    CATEGORIES.forEach(cat => { typed[cat.id] = parseFloat(document.getElementById(`budget-${cat.id}`).value) || 0; });
+    // every budget on the form is typed in the main currency of today. For the house ones that
+    // fact goes out in the same write as the figures, so the other phone never reads new figures
+    // against the old currency. A finished month is saved alone.
+    saveBudgets(budgetSheet.month, typed, budgetSheet.month < currentMonthKey() ? 'only' : budgetSheet.mode);
     document.getElementById('modal-budgets').classList.add('hidden');
     renderCurrentView();
-    showToast('Budgets updated');
+    showToast('Budgets saved');
   });
 
   document.querySelectorAll('.modal-overlay').forEach(overlay => {
@@ -1855,7 +2187,7 @@ function finishInit() {
   let seenDay = todayISO();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || seenDay === todayISO()) return;
-    if (state.month === seenDay.slice(0, 7)) state.month = currentMonthKey();
+    periodNewDay(seenDay);
     seenDay = todayISO();
     renderCurrentView();
   });

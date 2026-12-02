@@ -163,6 +163,116 @@ function statsCurrentFrame() {
   return statsFrame(state.statsPeriod, state.statsOffset, todayISO(), firstDayOfWeek(), state.statsRange);
 }
 
+/* ---- the dates on screen, shared by Home, Expenses, Stats and a category ----
+   The bar gives today, this week, a month or a year. Any other day or span comes from the
+   calendar and is "picked": the pill then shows its dates and no button of the bar is on.
+   (From Pluty v40, 2 December 2026.) */
+function resetPeriod() {
+  state.statsPeriod = 'month';
+  state.statsOffset = 0;
+  state.statsRange = null;
+  state.statsPicked = false;
+}
+// The month a budget is read for. None for a year or for picked dates: budgets are monthly.
+function periodMonth() {
+  if (state.statsPicked || state.statsPeriod === 'year') return null;
+  return state.statsPeriod === 'month' ? statsCurrentFrame().start.slice(0, 7) : currentMonthKey();
+}
+// The text of the pill: the month for a day, a week or a month, else the year or the picked dates.
+function periodTitle(frame) {
+  if (!state.statsPicked && (frame.period === 'day' || frame.period === 'week')) return monthLabelShort(currentMonthKey());
+  return frame.label;
+}
+// The dates behind "today" and "this week". A week can begin in the month before the one in the pill.
+function periodDates(frame) {
+  if (state.statsPicked || (frame.period !== 'day' && frame.period !== 'week')) return '';
+  const named = (iso) => statsDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return frame.start === frame.end ? named(frame.start) : `${named(frame.start)} to ${named(frame.end)}`;
+}
+// Where an arrow goes. Today and this week have the month in the pill, so from there it opens
+// the month before or after.
+function periodStep(dir) {
+  const fromNow = !state.statsPicked && (state.statsPeriod === 'day' || state.statsPeriod === 'week');
+  return fromNow ? { period: 'month', offset: dir } : { period: state.statsPeriod, offset: state.statsOffset + dir };
+}
+// The arrows stop at the first house expense and at today, or at an expense dated ahead, so
+// every saved expense can still be reached. The personal category never moves these stops.
+function periodTarget(dir) {
+  const to = periodStep(dir);
+  const today = todayISO();
+  const frame = statsFrame(to.period, to.offset, today, firstDayOfWeek(), state.statsRange);
+  const first = statsShared().reduce((min, e) => (e.date < min ? e.date : min), today);
+  const last = statsShared().reduce((max, e) => (e.date > max ? e.date : max), today);
+  return { ...to, label: frame.label, open: dir < 0 ? frame.end >= first : frame.start <= last };
+}
+// One tap on an arrow. A picked day that reaches today is Day again, with its button and its
+// budget. A picked span keeps moving by its own length.
+function periodMove(dir) {
+  const to = periodTarget(dir);
+  if (!to.open) return false;
+  state.statsPeriod = to.period;
+  state.statsOffset = to.offset;
+  if (to.period === 'day' && to.offset === 0) state.statsPicked = false;
+  return true;
+}
+// Dates from the calendar. When they are exactly today, this week so far or a month (so far),
+// they are that button of the bar, so the budget stays in view.
+function periodFromDates(from, to, today = todayISO(), firstDay = firstDayOfWeek()) {
+  const end = to || from;
+  if (from === end) {
+    const offset = Math.round((statsDate(from) - statsDate(today)) / 864e5);
+    return { statsPeriod: 'day', statsOffset: offset, statsRange: null, statsPicked: offset !== 0 };
+  }
+  if (from === statsFrame('week', 0, today, firstDay).start && end === today) return { statsPeriod: 'week', statsOffset: 0, statsRange: null, statsPicked: false };
+  const [y, m] = from.split('-').map(Number);
+  const [ty, tm] = today.split('-').map(Number);
+  const offset = (y - ty) * 12 + m - tm;
+  if (from.slice(8) === '01' && (end === statsFrame('month', offset, today, firstDay).end || (offset === 0 && end === today))) return { statsPeriod: 'month', statsOffset: offset, statsRange: null, statsPicked: false };
+  return { statsPeriod: 'range', statsOffset: 0, statsRange: { from, to: end }, statsPicked: true };
+}
+// The phone stayed open past midnight. What was "now" follows the calendar. A picked day, an
+// older month or an older year stays the one that was on screen.
+function periodNewDay(before, today = todayISO()) {
+  const [y, m] = before.split('-').map(Number);
+  const [ty, tm] = today.split('-').map(Number);
+  if (state.statsPeriod === 'day' && state.statsPicked) state.statsOffset -= Math.round((statsDate(today) - statsDate(before)) / 864e5);
+  else if (state.statsPeriod === 'month' && state.statsOffset !== 0) state.statsOffset -= (ty - y) * 12 + tm - m;
+  else if (state.statsPeriod === 'year' && state.statsOffset !== 0) state.statsOffset -= ty - y;
+}
+// Spending per day over the days lived, counted from the first house expense when that is later.
+function periodAverage(frame, spent) {
+  const today = todayISO();
+  const first = statsShared().reduce((min, e) => (e.date < min ? e.date : min), '9999-12-31');
+  const start = first > frame.start && first <= frame.end ? first : frame.start;
+  const end = frame.end > today ? today : frame.end;
+  const days = Math.round((statsDate(end) - statsDate(start)) / 864e5) + 1;
+  return days > 0 ? spent / days : null;
+}
+// A new app file next to an older cached index.html: its pills carry ids, not the shared classes.
+const OLD_PERIOD_IDS = { label: ['month-label', 'exp-month-label', 'stats-label'], prev: ['month-prev', 'exp-month-prev', 'stats-prev'], next: ['month-next', 'exp-month-next', 'stats-next'] };
+// The pill and the bar are the same on the three screens, so they are drawn together.
+function renderPeriod(frame) {
+  const title = periodTitle(frame);
+  document.querySelectorAll('.period-label').forEach(el => { el.textContent = title; });
+  OLD_PERIOD_IDS.label.forEach(id => { const el = document.getElementById(id); if (el && !el.classList.contains('period-label')) el.textContent = title; });
+  document.querySelectorAll('.stats-label-btn').forEach(el => {
+    el.classList.toggle('long', title.length > 14);
+    el.setAttribute('aria-label', `${title}. Choose dates`);
+  });
+  [['.period-prev', -1, 'Previous month', 'Earlier'], ['.period-next', 1, 'Next month', 'Later']].forEach(([cls, dir, monthWord, word]) => {
+    const to = periodTarget(dir);
+    document.querySelectorAll(cls).forEach(el => {
+      el.disabled = !to.open;
+      el.setAttribute('aria-label', `${to.period === 'month' ? monthWord : word}, ${to.label}`);
+    });
+  });
+  document.querySelectorAll('.stats-period .toggle-btn').forEach(b => {
+    const on = !state.statsPicked && b.dataset.value === state.statsPeriod;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+
 function statsShared() {
   return DATA.expenses.filter(e => isSharedCategory(e.category));
 }
@@ -238,13 +348,12 @@ function statsWheelHTML(cats, total, frame) {
   const amount = (statsIsEstimate() ? '\u2248 ' : '') + displayAmount(picked ? picked.total : total);
   const inner = picked
     ? `<span class="stats-cap">${escapeHTML(picked.cat.label)}</span><span class="dial-amount ${amount.length > 8 ? 'long' : ''}">${splitAmountHTML(amount)}</span><span class="stats-cap">${Math.round((picked.total / total) * 100)}% · tap for all</span>`
-    : `<span class="stats-cap">${escapeHTML(frame.cap)}</span><span class="dial-amount ${amount.length > 8 ? 'long' : ''}">${splitAmountHTML(amount)}</span>`;
+    : `<span class="stats-cap">${escapeHTML(frame.cap)}</span><span class="dial-amount ${amount.length > 8 ? 'long' : ''}">${splitAmountHTML(amount)}</span>${periodDates(frame) ? `<span class="stats-cap">${escapeHTML(periodDates(frame))}</span>` : ''}`;
   return `<div class="stats-wheel"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${arcs}</svg>${marks}<button type="button" class="stats-centre" id="stats-centre">${inner}</button></div>`;
 }
 
 function renderAnalysis() {
   const shared = statsShared();
-  const earliest = shared.reduce((min, e) => (e.date < min ? e.date : min), todayISO());
   const frame = statsCurrentFrame();
   const inPeriod = statsBetween(shared, frame.start, frame.end);
   const cats = statsByCategory(inPeriod);
@@ -254,18 +363,15 @@ function renderAnalysis() {
   const scope = sel ? inPeriod.filter(e => e.category === sel) : inPeriod;
   const selCat = sel ? cats.find(x => x.cat.id === sel).cat : null;
 
-  document.getElementById('stats-label').textContent = frame.label;
-  document.getElementById('stats-label-btn').classList.toggle('long', frame.label.length > 14);
-  // going back stops at the first period that holds an expense
-  document.getElementById('stats-prev').disabled = frame.start <= earliest;
-  document.getElementById('stats-next').disabled = frame.end >= todayISO();
-  document.getElementById('stats-label-btn').setAttribute('aria-label', `${frame.label}. Choose dates`);
-  document.querySelectorAll('#stats-period .toggle-btn').forEach(b => b.classList.toggle('active', b.dataset.value === state.statsPeriod));
+  renderPeriod(frame);
 
   const box = document.getElementById('analysis-content');
   let html = statsWheelHTML(cats, total, frame);
+  // the budget of the month, or of the chosen category, also when nothing was spent in the period
+  const facts = budgetFacts(sel);
+  if (facts) html += `<div class="facts stats-budget"><div><span>${facts.label}</span><strong class="${facts.over ? 'over' : ''}">${displayAmount(Math.abs(facts.left))}</strong></div><div><span>${state.statsPeriod === 'month' ? 'Budget' : 'Monthly budget'}</span><strong>${displayAmount(facts.budget)}</strong></div></div>`;
   if (!inPeriod.length) {
-    box.innerHTML = html + `<p class="exp-empty">${shared.length ? 'Nothing logged in this period.' : 'Your first expense shows up here.'}</p>`;
+    box.innerHTML = html + `<p class="exp-empty">${shared.length ? 'No expenses for the house in this period.' : 'Your first expense shows up here.'}</p>`;
     wireStatsScreen(cats, total, frame);
     return;
   }
@@ -276,7 +382,7 @@ function renderAnalysis() {
   if (cmp) {
     lines.push(Math.abs(cmp.diff) < 0.005
       ? `<div>The same as ${frame.prevText}</div>`
-      : `<div>${statsArrow(cmp.diff > 0)}${displayAmount(Math.abs(cmp.diff))} ${cmp.diff > 0 ? 'more' : 'less'} than ${frame.prevText}</div>`);
+      : `<div><span class="stats-diff">${statsArrow(cmp.diff > 0)} ${displayAmount(Math.abs(cmp.diff))}</span> ${cmp.diff > 0 ? 'more' : 'less'} than ${frame.prevText}</div>`);
   } else if (frame.period === 'year') {
     // an average only means something over finished months
     const thisMonth = todayISO().slice(0, 7);
@@ -373,33 +479,32 @@ function wireStatsScreen(cats, total, frame) {
 }
 
 function wireStats() {
-  document.querySelectorAll('#stats-period .toggle-btn').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.stats-period .toggle-btn').forEach(btn => btn.addEventListener('click', () => {
+    resetPeriod(); // every button means now: today, this week, this month, this year
     state.statsPeriod = btn.dataset.value;
-    state.statsOffset = 0;
-    renderAnalysis();
+    renderCurrentView();
   }));
-  document.getElementById('stats-prev').addEventListener('click', () => { state.statsOffset -= 1; renderAnalysis(); });
-  document.getElementById('stats-next').addEventListener('click', () => { if (statsCurrentFrame().end < todayISO()) { state.statsOffset += 1; renderAnalysis(); } });
+  const step = (dir) => { if (periodMove(dir)) renderCurrentView(); };
+  document.querySelectorAll('.period-prev').forEach(el => el.addEventListener('click', () => step(-1)));
+  document.querySelectorAll('.period-next').forEach(el => el.addEventListener('click', () => step(1)));
+  // the arrows of an older cached index.html, which have no shared class
+  [['prev', -1], ['next', 1]].forEach(([side, dir]) => OLD_PERIOD_IDS[side].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains('period-' + side)) el.addEventListener('click', () => step(dir));
+  }));
   wireStatsCalendar();
 }
 
 /* ---------- the calendar under the period label ----------
    One tap picks a day, a second tap later on picks the last day of a span. Quick picks
    choose at once. Days still to come cannot be picked, and a dot marks each day with an expense. */
-const cal = { from: null, to: null, month: null };
+const cal = { from: null, to: null, month: null, touched: false };
 
 function statsShowDates(from, to) {
   state.statsSel = null;
-  if (!to || to === from) {
-    state.statsPeriod = 'day';
-    state.statsOffset = -Math.round((statsDate(todayISO()) - statsDate(from)) / 864e5);
-  } else {
-    state.statsPeriod = 'range';
-    state.statsRange = { from, to };
-    state.statsOffset = 0;
-  }
+  Object.assign(state, periodFromDates(from, to));
   document.getElementById('modal-cal').classList.add('hidden');
-  renderAnalysis();
+  renderCurrentView();
 }
 
 function openStatsCalendar() {
@@ -408,6 +513,7 @@ function openStatsCalendar() {
   cal.from = frame.start > today ? today : frame.start;
   cal.to = frame.period === 'day' ? null : (frame.end > today ? today : frame.end);
   cal.month = (cal.to || cal.from).slice(0, 7);
+  cal.touched = false;
   renderStatsCalendar();
   document.getElementById('modal-cal').classList.remove('hidden');
 }
@@ -442,6 +548,7 @@ function renderStatsCalendar() {
   grid.innerHTML = html;
   grid.querySelectorAll('.cal-day').forEach(b => b.addEventListener('click', () => {
     const iso = b.dataset.iso;
+    cal.touched = true;
     if (!cal.from || cal.to) { cal.from = iso; cal.to = null; }
     else if (iso < cal.from) cal.from = iso;
     else if (iso > cal.from) cal.to = iso;
@@ -456,12 +563,16 @@ function renderStatsCalendar() {
 
 function wireStatsCalendar() {
   // a new stats.js next to an older cached index.html has no calendar to wire, and must not stop the start
-  if (!document.getElementById('modal-cal') || !document.getElementById('stats-label-btn')) return;
-  document.getElementById('stats-label-btn').addEventListener('click', openStatsCalendar);
+  if (!document.getElementById('modal-cal')) return;
+  document.querySelectorAll('.stats-label-btn').forEach(el => el.addEventListener('click', openStatsCalendar));
   document.getElementById('cal-close').addEventListener('click', () => document.getElementById('modal-cal').classList.add('hidden'));
   document.getElementById('cal-prev').addEventListener('click', () => { cal.month = shiftMonth(cal.month, -1); renderStatsCalendar(); });
   document.getElementById('cal-next').addEventListener('click', () => { cal.month = shiftMonth(cal.month, 1); renderStatsCalendar(); });
-  document.getElementById('cal-show').addEventListener('click', () => statsShowDates(cal.from, cal.to));
+  document.getElementById('cal-show').addEventListener('click', () => {
+    // nothing was tapped: the screen stays as it was
+    if (cal.touched) statsShowDates(cal.from, cal.to);
+    else document.getElementById('modal-cal').classList.add('hidden');
+  });
   document.querySelectorAll('#cal-quick button').forEach(b => b.addEventListener('click', () => {
     const today = todayISO();
     const back = Number(b.dataset.back);

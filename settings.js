@@ -125,7 +125,8 @@ function applySettings() {
     ? s.categories.map(c => {
       const base = builtIn.find(d => d.id === c.id);
       const drawn = c.icon ? { icon: CUSTOM_ICONS[c.icon], iconKey: c.icon, lineIcon: true } : {};
-      if (base) return { ...base, label: c.label, ...(c.tone ? { tone: c.tone } : {}), ...drawn };
+      // the built in "Extra" is called "Other" since 27 October 2026; a name typed by hand stays
+      if (base) return { ...base, label: c.id === 'extra' && c.label === 'Extra' ? 'Other' : c.label, ...(c.tone ? { tone: c.tone } : {}), ...drawn };
       return { id: c.id, label: c.label, tone: c.tone || CATEGORY_TONES[0], icon: CUSTOM_ICONS.star, iconKey: 'star', lineIcon: true, custom: true, keywords: labelKeywords(c.label), ...drawn };
     })
     : builtIn.slice();
@@ -257,11 +258,13 @@ async function exportExpensesCsv() {
 function buildBackup(now = new Date()) {
   return {
     app: 'casa-expenses', format: 1, savedAt: now.toISOString(), identity: DATA.identity,
-    expenses: DATA.expenses, budgets: DATA.budgets, loans: DATA.loans || [],
+    expenses: DATA.expenses, budgets: { ...plainBudgets().amounts, ...plainBudgets().personal }, loans: DATA.loans || [],
+    // budgets belong to a month since v39. "budgets" above keeps this month's, for a reader of older files
+    budgetMonths: DATA.budgetMonths, personalBudgetMonths: DATA.personalBudgetMonths,
     exchangeRate: DATA.exchangeRate || null, lastCurrency: DATA.lastCurrency || 'EUR',
     moments: DATA.moments || [], dismissedRuns: DATA.dismissedRuns || [],
     settings: DATA.settings || null, rates: DATA.rates || null, ratesBase: DATA.ratesBase || null,
-    personalBudgetBase: DATA.personalBudgetBase || null, budgetBase: DATA.budgetBase || null,
+    personalBudgetBase: plainBudgets().personalBase, budgetBase: plainBudgets().base,
   };
 }
 async function saveBackupFile() {
@@ -325,8 +328,10 @@ function renderSettings() {
   const box = document.getElementById('settings-content');
   const month = currentMonthKey();
   const budget = overallBudget();
-  const spent = totalFor(expensesForMonth(month).filter(e => isSharedCategory(e.category)));
+  const spent = budgetedSpent(month); // rule A: only categories with a budget count against it
   const used = budget > 0 ? Math.round((spent / budget) * 100) : 0;
+  // the same test as Home: a cent over is over, also when the percent still rounds to 100
+  const over = budget > 0 && spent > budget;
   const marks = CATEGORIES.map(cat => `<span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span>`).join('');
   const travel = travelCurrencies();
   const canAddCategory = ALL_CATEGORIES.filter(c => isSharedCategory(c.id)).length < MAX_CATEGORIES - 1;
@@ -340,8 +345,8 @@ function renderSettings() {
     </section>
     <section class="set-card">
       <div class="set-head"><b>Budgets</b><button type="button" class="set-btn quiet" id="set-budgets">Edit</button></div>
-      ${budget > 0 ? `<div class="set-big">${mainMoney(budget)}<small>a month · ${used}% used</small></div>` : '<p class="set-note">No budget set yet.</p>'}
-      ${budget > 0 ? `<div class="set-bar"><i style="width:${Math.min(used, 100)}%"></i></div>` : ''}
+      ${budget > 0 ? `<div class="set-big">${mainMoney(budget)}<small>this month · ${over ? `<span class="over-text">${Math.max(1, used - 100)}% over</span>` : `${used}% used`}</small></div>` : '<p class="set-note">No budget set yet.</p>'}
+      ${budget > 0 ? `<div class="set-bar${over ? ' over' : ''}"><i style="width:${Math.min(used, 100)}%"></i></div>` : ''}
     </section>
     <section class="set-card">
       <div class="set-part">
@@ -362,7 +367,7 @@ function renderSettings() {
 
     <h2 class="set-group">People</h2>
     <section class="set-card">
-      <div class="set-head"><b>Who uses it</b><button type="button" class="set-btn quiet" id="set-people">Edit</button></div>
+      <div class="set-head"><b>People</b><button type="button" class="set-btn quiet" id="set-people">Edit</button></div>
       <div class="set-people">${PEOPLE.map(p => `<span class="set-avatar"${avatarTone(p)} aria-hidden="true">${escapeHTML(p.label.charAt(0))}</span>`).join('')}<span class="set-names">${escapeHTML(listWords(PEOPLE.map(p => p.label)))}</span></div>
       <div class="set-acts">${PEOPLE.length < MAX_PEOPLE ? `<button type="button" class="set-btn" id="set-person-add">${SET_PLUS}Add a person</button>` : ''}<button type="button" class="set-btn quiet" id="set-loans">Loans</button></div>
     </section>
@@ -676,7 +681,7 @@ function changeMainCurrency(code, rate) {
   if (!/^[A-Z]{3}$/.test(code) || code === old || !(rate > 0) || !isFinite(rate)) return false;
   const s = cleanSettings(DATA.settings);
   const bridges = { ...s.bridges };
-  const bases = new Set([FIRST_MAIN_CURRENCY, old, DATA.budgetBase || FIRST_MAIN_CURRENCY, DATA.personalBudgetBase || FIRST_MAIN_CURRENCY]);
+  const bases = new Set([FIRST_MAIN_CURRENCY, old, ...budgetBases()]);
   DATA.expenses.concat(DATA.loans || []).forEach(e => bases.add(e.base || FIRST_MAIN_CURRENCY));
   Object.keys(bridges).forEach(key => bases.add(key.slice(0, 3)));
   bases.forEach(base => {
@@ -817,7 +822,7 @@ function openPeopleSheet(addOne) {
   const fixed = (id) => DEFAULT_PEOPLE.some(d => d.id === id);
 
   const draw = () => {
-    const body = openSetSheet('Who uses it', `
+    const body = openSetSheet('People', `
       <div class="set-list plain">${draft.map((p, i) => `<div class="set-person-row"><span class="set-avatar" aria-hidden="true">${escapeHTML((p.label || '?').charAt(0))}</span><input type="text" data-i="${i}" maxlength="20" autocomplete="off" placeholder="Name" aria-label="Name ${i + 1}">${fixed(p.id) ? '' : (p.id && personInUse(p.id) ? '<small class="set-inuse">has expenses, so stays</small>' : `<button type="button" class="set-btn quiet small" data-drop="${i}">Remove</button>`)}</div>`).join('')}</div>
       ${draft.length < MAX_PEOPLE ? `<button type="button" class="set-btn quiet" id="person-more">${SET_PLUS}Add a person</button>` : ''}
       <p class="set-note">Everyone here can be chosen under "Paid by", and Stats shows what each of them paid. The names are the same on both phones.</p>

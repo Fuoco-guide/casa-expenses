@@ -19,13 +19,19 @@
   <section id="view-dashboard" class="view">
     <header class="topbar topbar-dash">
       <button class="wbtn round" id="btn-settings" aria-label="Profile"><span id="profile-initial"></span></button>
-      <div class="month-nav wbtn">
-        <button class="nav-arrow" id="month-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <span id="month-label">October</span>
-        <button class="nav-arrow" id="month-next" aria-label="Next month"><svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6"/></svg></button>
+      <div class="month-nav wbtn period-nav">
+        <button type="button" class="nav-arrow period-prev" aria-label="Earlier"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button type="button" class="stats-label-btn" aria-label="Choose dates"><span class="period-label">October</span><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
+        <button type="button" class="nav-arrow period-next" aria-label="Later"><svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
       <button class="currency-pill wbtn round" id="currency-pill-dashboard" aria-label="Show amounts in another currency">€</button>
     </header>
+    <div class="toggle-group stats-period" role="group" aria-label="Period">
+      <button type="button" class="toggle-btn" data-value="day">Day</button>
+      <button type="button" class="toggle-btn" data-value="week">Week</button>
+      <button type="button" class="toggle-btn active" data-value="month">Month</button>
+      <button type="button" class="toggle-btn" data-value="year">Year</button>
+    </div>
 
     <div id="overall-wheel" class="dial-wrap" role="button" tabindex="0" aria-label="View spending breakdown"></div>
 
@@ -47,13 +53,19 @@
     </div>
     <header class="topbar topbar-dash">
       <span class="topbar-gap"></span>
-      <div class="month-nav wbtn">
-        <button class="nav-arrow" id="exp-month-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <span id="exp-month-label">October</span>
-        <button class="nav-arrow" id="exp-month-next" aria-label="Next month"><svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6"/></svg></button>
+      <div class="month-nav wbtn period-nav">
+        <button type="button" class="nav-arrow period-prev" aria-label="Earlier"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button type="button" class="stats-label-btn" aria-label="Choose dates"><span class="period-label">October</span><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
+        <button type="button" class="nav-arrow period-next" aria-label="Later"><svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
       <button class="currency-pill wbtn round" id="currency-pill-expenses" aria-label="Show amounts in another currency">€</button>
     </header>
+    <div class="toggle-group stats-period" role="group" aria-label="Period">
+      <button type="button" class="toggle-btn" data-value="day">Day</button>
+      <button type="button" class="toggle-btn" data-value="week">Week</button>
+      <button type="button" class="toggle-btn active" data-value="month">Month</button>
+      <button type="button" class="toggle-btn" data-value="year">Year</button>
+    </div>
 
     <div id="exp-hero" class="exp-hero"></div>
 
@@ -119,14 +131,14 @@
   <section id="view-analysis" class="view hidden">
     <header class="topbar topbar-dash">
       <span class="topbar-gap round-gap"></span>
-      <div class="month-nav wbtn">
-        <button class="nav-arrow" id="stats-prev" aria-label="Earlier"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <button type="button" class="stats-label-btn" id="stats-label-btn" aria-label="Choose dates"><span id="stats-label">October</span><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
-        <button class="nav-arrow" id="stats-next" aria-label="Later"><svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6"/></svg></button>
+      <div class="month-nav wbtn period-nav">
+        <button type="button" class="nav-arrow period-prev" aria-label="Earlier"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button type="button" class="stats-label-btn" aria-label="Choose dates"><span class="period-label">October</span><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
+        <button type="button" class="nav-arrow period-next" aria-label="Later"><svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
       <button class="currency-pill wbtn round" id="currency-pill-stats" aria-label="Show amounts in another currency">€</button>
     </header>
-    <div class="toggle-group stats-period" id="stats-period" role="group" aria-label="Period">
+    <div class="toggle-group stats-period" role="group" aria-label="Period">
       <button type="button" class="toggle-btn" data-value="day">Day</button>
       <button type="button" class="toggle-btn" data-value="week">Week</button>
       <button type="button" class="toggle-btn active" data-value="month">Month</button>
@@ -309,11 +321,25 @@
   <div id="modal-budgets" class="modal-overlay hidden">
     <div class="modal-sheet">
       <div class="modal-handle"></div>
-      <h2>Budgets and rate</h2>
+      <h2 id="budgets-title">Budgets and rate</h2>
       <div id="exchange-rate-display" class="exchange-rate-box"></div>
       <h2 class="modal-subheading">Monthly budgets</h2>
+      <div class="budget-month">
+        <div class="month-nav wbtn period-nav">
+          <button type="button" class="nav-arrow" id="budget-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <span class="budget-month-label" id="budget-month-label" aria-live="polite"></span>
+          <button type="button" class="nav-arrow" id="budget-next" aria-label="Next month"><svg viewBox="0 0 24 24" class="icon"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+      <p class="set-note center budget-note" id="budget-note"></p>
       <form id="form-budgets">
         <div id="budget-fields"></div>
+        <div class="field-label budget-save-for" id="budget-save-for">Save for
+          <div class="toggle-group" id="budget-mode" role="group" aria-label="Save for">
+            <button type="button" class="toggle-btn active" data-value="on" aria-pressed="true"></button>
+            <button type="button" class="toggle-btn" data-value="only" aria-pressed="false"></button>
+          </div>
+        </div>
         <div class="modal-actions">
           <button type="button" class="btn-secondary" id="btn-close-budgets">Close</button>
           <button type="submit" class="btn-primary">Save budgets</button>

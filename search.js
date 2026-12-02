@@ -106,8 +106,7 @@ function renderSearch() {
     const el = document.getElementById(id);
     if (el) el.style.display = query ? 'none' : '';
   });
-  const nav = document.querySelector('#view-expenses .month-nav');
-  if (nav) nav.style.visibility = query ? 'hidden' : '';
+  document.querySelectorAll('#view-expenses .month-nav, #view-expenses .stats-period').forEach(el => { el.style.visibility = query ? 'hidden' : ''; });
   const clear = document.getElementById('search-clear');
   if (clear) clear.classList.toggle('hidden', !query);
 
