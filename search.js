@@ -2,7 +2,7 @@
 // If you are searching, you do not know when it was. Scoping search to the current
 // month would defeat the point.
 //
-// One field, any kind of term: words, amounts, dates, a person, a category, a trip.
+// One field, any kind of term: words, amounts, dates, a person, a category.
 // Multiple terms narrow (AND), each term can match any field (OR).
 
 // Strips accents so "caffe" finds "caffè" and "citta" finds "città".
@@ -64,16 +64,6 @@ function searchBlob(e) {
   if (person) parts.push(person.label, person.id);
   parts.push(e.payment);
 
-  // the trip it belongs to, so "mountain" finds every expense from that weekend
-  if (typeof allMoments === 'function') {
-    allMoments().forEach(m => {
-      const dropped = m.excludedIds || [];
-      if (e.date >= m.start && e.date <= m.end && !dropped.includes(e.id)) {
-        parts.push(m.name, m.emoji);
-      }
-    });
-  }
-
   return foldText(parts.filter(Boolean).join(' '));
 }
 
@@ -106,7 +96,7 @@ function renderSearch() {
     const el = document.getElementById(id);
     if (el) el.style.display = query ? 'none' : '';
   });
-  document.querySelectorAll('#view-expenses .month-nav, #view-expenses .stats-period').forEach(el => { el.style.visibility = query ? 'hidden' : ''; });
+  document.querySelectorAll('#view-expenses .month-nav, #view-expenses .now-row').forEach(el => { el.style.visibility = query ? 'hidden' : ''; });
   const clear = document.getElementById('search-clear');
   if (clear) clear.classList.toggle('hidden', !query);
 

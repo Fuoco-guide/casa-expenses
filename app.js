@@ -38,7 +38,6 @@ const CURRENCY_WORDS = {
   JPY: ['yen', 'jpy'], CHF: ['francs', 'franc', 'chf'], VND: ['dong', 'vnd'], IDR: ['rupiah', 'idr'], INR: ['rupees', 'rupee', 'inr'],
   MXN: ['pesos', 'peso', 'mxn'], AUD: ['aud'], CAD: ['cad'],
 };
-const CURRENCY_SIGNS = { EUR: '€', THB: '฿', USD: '$', GBP: '£', JPY: '¥' };
 
 const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyDR3dWG8SpGTKoNx2BhE6JFCOyLzSv5n88',
@@ -117,7 +116,7 @@ let ALL_CATEGORIES = DEFAULT_CATEGORIES.slice();
 let DATA = loadData();
 let CATEGORIES = categoriesForIdentity(DATA.identity);
 // the round currency button starts on the main currency at every open, never on euro by chance
-const state = { view: 'dashboard', category: null, moment: null, momentFrom: 'moments', editingId: null, displayCurrency: mainCurrency(), todayOpen: false, expPay: 'all', expWho: 'all', expFiltersOpen: false, statsPeriod: 'month', statsOffset: 0, statsRange: null, statsPicked: false, statsSel: null };
+const state = { view: 'dashboard', category: null, profileFrom: 'dashboard', editingId: null, displayCurrency: mainCurrency(), todayOpen: false, expPay: 'all', expWho: 'all', expFiltersOpen: false, statsPeriod: 'month', statsOffset: 0, statsRange: null, statsPicked: false, statsSel: null };
 applySettings();
 
 function loadData() {
@@ -711,12 +710,18 @@ function budgetFacts(catId = null) {
   // a budget on only some categories names the budget, so the figure never reads as a sum of the total
   const partial = !catId && Math.abs(used - totalFor(expensesForMonth(month).filter(e => isSharedCategory(e.category)))) > 0.005;
   const over = used > budget;
+  // a finished month nobody used has no result to show: only its budget (v43)
+  const unused = month < currentMonthKey() && !(catId ? expensesForCategoryMonth(catId, month) : expensesForMonth(month).filter(e => isSharedCategory(e.category))).length;
   let label;
-  if (state.statsPeriod !== 'month') label = over ? (partial ? 'Over budget this month' : 'Over this month') : (partial ? 'Budget left this month' : 'Left this month');
+  if (unused) label = 'Budget';
+  // a day or a week of this month shows the month's result
+  else if (state.statsPeriod !== 'month' && month >= currentMonthKey()) label = over ? (partial ? 'Over budget this month' : 'Over this month') : (partial ? 'Budget left this month' : 'Left this month');
+  // a day or a week of a finished month names that month, so the figure never reads as a budget for that day or week (v43)
+  else if (state.statsPeriod !== 'month') label = `${over ? (partial ? 'Over budget' : 'Over') : 'Under budget'} in ${monthLabelShort(month)}`;
   else if (over) label = partial ? 'Over budget' : 'Over';
   else if (month < currentMonthKey()) label = 'Under budget';
   else label = partial ? 'Budget left' : 'Left';
-  return { budget, used, left: budget - used, over, partial, label };
+  return { budget, used, left: budget - used, over, partial, label, unused };
 }
 // House spending only: the personal category never counts in a house total.
 function sharedExpensesOn(iso) {
@@ -806,7 +811,6 @@ function addExpense({ note, amount, currency, date, category, payment, paidBy })
   record.id = 'e' + Date.now() + Math.random().toString(36).slice(2, 7);
   DATA.expenses.push(record);
   saveData();
-  noticeMomentJoin(record);
 }
 function updateExpense(id, fields) {
   const e = DATA.expenses.find(x => x.id === id);
@@ -1043,124 +1047,49 @@ function splitAmountHTML(text) {
   return `${escapeHTML(text.slice(0, i))}<small>${escapeHTML(text.slice(i))}</small>`;
 }
 
-const MONTH_WORDS = {
-  gennaio: 1, febbraio: 2, marzo: 3, aprile: 4, maggio: 5, giugno: 6, luglio: 7, agosto: 8, settembre: 9, ottobre: 10, novembre: 11, dicembre: 12,
-  january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
-};
-const MONTH_NAMES_RE = Object.keys(MONTH_WORDS).join('|');
-
 function isoFromParts(year, month, day) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-// What the quick line listens for: one entry per active currency, travel currencies
-// first so "12 baht" never falls back to the home currency. Words are kept longest
-// first (euros before euro before eur), otherwise "15 euros" leaves "os" in the note.
-function currencyWords() {
-  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const list = activeCurrencies().map(code => {
-    const words = (CURRENCY_WORDS[code] || [code.toLowerCase()]).slice().sort((a, b) => b.length - a.length);
-    const sign = CURRENCY_SIGNS[code] || '';
-    return { code, words, sign, test: new RegExp(`\\b(${words.join('|')})\\b${sign ? '|' + esc(sign) : ''}`, 'i') };
-  });
-  const out = list.slice(1).concat(list.slice(0, 1));
-  out.words = list.reduce((all, c) => all.concat(c.words), []).sort((a, b) => b.length - a.length).join('|');
-  out.signs = list.map(c => c.sign).filter(Boolean).map(esc).join('');
-  out.any = list.map(c => c.sign).filter(Boolean).map(esc).concat(out.words).join('|');
-  return out;
-}
-function parseQuickInput(text) {
-  let working = ' ' + text.trim() + ' ';
-  let date = todayISO();
-  let amount = null;
-
-  const relMatch = working.match(/\b(ieri|oggi|l'altro ieri|altroieri|yesterday|today)\b/i);
-  if (relMatch) {
-    const word = relMatch[1].toLowerCase();
-    const d = new Date();
-    if (word === 'ieri' || word === 'yesterday') d.setDate(d.getDate() - 1);
-    else if (word !== 'oggi' && word !== 'today') d.setDate(d.getDate() - 2);
-    date = isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
-    working = working.replace(relMatch[0], ' ');
-  }
-
-  // spoken dates: "il 22 settembre" / "22nd of september" (day first) or "september 22" (month first)
-  let wordDateMatch = working.match(new RegExp(`\\b(?:il\\s+|on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_NAMES_RE})\\b`, 'i'));
-  let wdDay = null, wdMonth = null;
-  if (wordDateMatch) {
-    wdDay = parseInt(wordDateMatch[1], 10);
-    wdMonth = MONTH_WORDS[wordDateMatch[2].toLowerCase()];
-  } else {
-    wordDateMatch = working.match(new RegExp(`\\b(?:on\\s+)?(${MONTH_NAMES_RE})\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'i'));
-    if (wordDateMatch) {
-      wdDay = parseInt(wordDateMatch[2], 10);
-      wdMonth = MONTH_WORDS[wordDateMatch[1].toLowerCase()];
-    }
-  }
-  if (wordDateMatch && wdDay >= 1 && wdDay <= 31) {
-    date = isoFromParts(new Date().getFullYear(), wdMonth, wdDay);
-    working = working.replace(wordDateMatch[0], ' ');
-  }
-
-  const dateMatch = working.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
-  if (dateMatch) {
-    const [full, dd, mm, yy] = dateMatch;
-    const year = yy ? (yy.length === 2 ? 2000 + parseInt(yy, 10) : parseInt(yy, 10)) : new Date().getFullYear();
-    const day = parseInt(dd, 10), month = parseInt(mm, 10);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      working = working.replace(full, ' ');
-    }
-  }
-
-  // the currencies switched on in Settings, each with its words and its sign
-  const spoken = currencyWords();
-  let currency = activeCurrencies().includes(DATA.lastCurrency) ? DATA.lastCurrency : mainCurrency();
-  const named = spoken.find(c => c.test.test(working));
-  if (named) currency = named.code;
-
-  const amountMatch = working.match(new RegExp(`(\\d+(?:[.,]\\d{1,2})?)\\s*(?:${spoken.any})?`, 'i'));
-  if (amountMatch) {
-    amount = parseFloat(amountMatch[1].replace(',', '.'));
-    working = working.replace(amountMatch[0], ' ');
-  }
-  working = working.replace(new RegExp(`\\b(${spoken.words})\\b`, 'gi'), ' ');
-  if (spoken.signs) working = working.replace(new RegExp(`[${spoken.signs}]`, 'g'), ' ');
-
-  const note = working.replace(/\s+/g, ' ').trim();
-  const lower = note.toLowerCase();
-  let category = null;
-  for (const cat of CATEGORIES) {
-    if (cat.keywords.some(k => new RegExp(`\\b${k}\\b`, 'i').test(lower))) { category = cat.id; break; }
-  }
-
-  return { date, amount, note, category, currency };
-}
-
-const VIEWS = ['dashboard', 'expenses', 'category', 'moment', 'moments', 'analysis', 'loans', 'tools', 'profile', 'convert'];
+const VIEWS = ['dashboard', 'expenses', 'category', 'analysis', 'loans', 'tools', 'profile', 'convert'];
 // which tab stays lit for a screen that is not itself a tab
-// since 27 October 2026 Settings opens from the Profile behind the letter on Home, and Convert has its tab
-const TAB_OF = { category: 'dashboard', profile: 'dashboard', tools: 'dashboard', loans: 'dashboard', moments: 'dashboard', moment: 'dashboard' };
+const TAB_OF = { category: 'dashboard' };
+// The Profile opens from the letter on every tab (Pluty v42, 18 December 2026). Its back arrow
+// returns to that tab, and the tab stays lit on the Profile, Settings and Between us.
+const TABS = ['dashboard', 'expenses', 'analysis', 'convert'];
+const FROM_PROFILE = ['profile', 'tools', 'loans'];
 function showView(name) {
+  if (name === 'profile' && TABS.includes(state.view)) state.profileFrom = state.view;
   state.view = name;
   // a view missing from an older cached index.html is skipped, so a tab tap never throws
   VIEWS.forEach(v => document.getElementById('view-' + v)?.classList.toggle('hidden', v !== name));
   document.getElementById('app').dataset.view = name;
-  const tab = TAB_OF[name] || name;
+  const tab = FROM_PROFILE.includes(name) ? (state.profileFrom || 'dashboard') : (TAB_OF[name] || name);
   document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === tab));
-  // the trip screen has no adding of its own, so the button rests there
-  document.getElementById('fab-add').classList.toggle('off', name === 'moment');
   document.getElementById('exp-sticky').classList.add('hidden');
   document.querySelector('.exp-tools').classList.remove('stuck');
   window.scrollTo(0, 0);
   updateCurrencyPills();
+  renderLetter();
+}
+// The letter that opens the Profile, top left on Home, Expenses, Stats and Convert.
+// A coloured letter gets the dark ink and a soft white ring, so the button never melts into the sky blue behind it.
+// An older cached index.html has only the one on Home, with ids instead of the classes.
+function renderLetter() {
+  const who = PEOPLE.find(p => p.id === DATA.identity);
+  const tone = (who && who.tone) || '';
+  document.querySelectorAll('.letter-btn, #btn-settings').forEach(btn => {
+    const initial = btn.querySelector('.profile-initial, #profile-initial');
+    if (initial) initial.textContent = who ? who.label.charAt(0) : '';
+    btn.style.background = tone;
+    btn.style.color = tone ? AVATAR_INK : '';
+    btn.style.boxShadow = tone ? '0 0 0 2px rgba(255, 255, 255, 0.7)' : '';
+  });
 }
 function renderCurrentView() {
   if (state.view === 'dashboard') renderDashboard();
   else if (state.view === 'expenses') renderExpenses();
   else if (state.view === 'category') renderCategoryView();
-  else if (state.view === 'moment') renderMomentView();
-  else if (state.view === 'moments') renderMomentsList();
   else if (state.view === 'analysis') renderAnalysis();
   else if (state.view === 'loans') renderLoans();
   else if (state.view === 'tools') renderSettings();
@@ -1212,14 +1141,7 @@ function renderDashboard() {
   const frame = statsCurrentFrame();
   const inMonth = state.statsPeriod === 'month';
   renderPeriod(frame);
-  const who = PEOPLE.find(p => p.id === DATA.identity);
-  document.getElementById('profile-initial').textContent = who ? who.label.charAt(0) : '';
-  // a coloured letter gets the dark ink and a soft white ring, so the button never melts into the sky blue behind it
-  const letterBtn = document.getElementById('btn-settings');
-  const tone = (who && who.tone) || '';
-  letterBtn.style.background = tone;
-  letterBtn.style.color = tone ? AVATAR_INK : '';
-  letterBtn.style.boxShadow = tone ? '0 0 0 2px rgba(255, 255, 255, 0.7)' : '';
+  renderLetter();
   const totalSpent = totalFor(expensesIn(frame).filter(e => isSharedCategory(e.category)));
   // with a budget on only some categories, its label names the budget, so it never reads as
   // a sum of the big number
@@ -1227,7 +1149,7 @@ function renderDashboard() {
   // the ring is measured against the budget only in Month: budgets are monthly
   const totalBudget = inMonth && facts ? facts.budget : 0;
   const average = inMonth ? monthPace(periodMonth(), totalSpent).averagePerDay : frame.period === 'day' ? null : periodAverage(frame, totalSpent);
-  const averageLabel = frame.period === 'week' ? 'Daily average this week' : 'Daily average';
+  const averageLabel = frame.period === 'week' && frame.current ? 'Daily average this week' : 'Daily average';
   // the big number is everything spent; the ring, Left and Over count only the categories with a budget
   const counted = totalBudget > 0 ? facts.used : totalSpent;
   const partial = totalBudget > 0 && facts.partial;
@@ -1389,7 +1311,7 @@ function renderExpenses() {
     const empty = document.createElement('p');
     empty.className = 'exp-empty';
     // "yet" only fits a period that is still running
-    empty.textContent = filtering ? 'No expense matches these filters.' : !inMonth ? 'No expenses for the house in this period.' : frame.current ? `No expenses for the house in ${month} yet.` : `No expenses for the house in ${month}.`;
+    empty.textContent = filtering ? 'No expense matches these filters.' : !inMonth ? 'No expenses for the house in this period. Tap + to add one.' : frame.current ? `No expenses for the house in ${month} yet. Tap + to add one.` : `No expenses for the house in ${month}. Tap + to add one.`;
     holder.appendChild(empty);
   }
   days.forEach(day => {
@@ -1747,109 +1669,55 @@ function getSelectedChip(containerId) {
 }
 
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, ms = 2500) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 2500);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
-function applyParsedToQuickForm(text) {
-  const parsed = parseQuickInput(text);
-  document.getElementById('quick-note').value = parsed.note;
-  if (parsed.amount != null) document.getElementById('quick-amount').value = parsed.amount;
-  if (parsed.date) document.getElementById('quick-date').value = parsed.date;
-  // opened from inside a category, the sheet keeps that category whatever the words suggest
-  const fixed = state.view === 'category' ? state.category : null;
-  if (parsed.category && !fixed) renderCategoryChips('quick-category-chips', parsed.category);
-  setActiveToggle('quick-currency', parsed.currency);
-  updateConversion('quick');
-  const cat = CATEGORIES.find(c => c.id === (fixed || parsed.category));
-  document.getElementById('quick-preview').textContent = parsed.amount != null
-    ? `${formatMoney(parsed.amount, parsed.currency)} · ${cat ? cat.label : 'pick a category'} · ${formatDateShort(parsed.date)}`
-    : '';
+// The date the Add sheet opens on. Today, except when the screen shows an older day, week or
+// month (Pluty v42, v43): then that day, or the last day of that week or month, so an expense
+// added for October stays in October. A year, picked dates, Convert and the Profile give today.
+function addSheetDate() {
+  const shown = ['dashboard', 'expenses', 'analysis', 'category'].includes(state.view);
+  if (!shown || state.statsPicked || !['day', 'week', 'month'].includes(state.statsPeriod) || state.statsOffset >= 0) return todayISO();
+  const end = statsCurrentFrame().end;
+  return end > todayISO() ? todayISO() : end;
 }
-
-let recognition = null;
-let listening = false;
-
-function voiceLang() {
-  // first time: Italian on Debora's phone, English on Victor's; the pill remembers any change
-  return DATA.voiceLang || (DATA.identity === 'victor' ? 'en-US' : 'it-IT');
+// The Add sheet says so when the date is not today (v43): the date lights up, one line names
+// the day and so does the Save button. Someone who went back to October sees it before saving.
+// An older cached index.html has no line and no id on the button: then only the date lights up.
+function renderDateNote() {
+  const input = document.getElementById('quick-date');
+  const iso = input.value;
+  const today = todayISO();
+  const other = !!iso && iso !== today;
+  const date = other ? statsDate(iso).toLocaleDateString('en-GB', iso.slice(0, 4) !== today.slice(0, 4) ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }) : '';
+  input.classList.toggle('not-today', other);
+  const note = document.getElementById('quick-date-note');
+  if (note) {
+    note.classList.toggle('hidden', !other);
+    note.textContent = other ? `Not today. This expense goes on ${date}.` : '';
+  }
+  const save = document.getElementById('quick-save');
+  if (save) save.textContent = other ? `Save on ${date}` : 'Save expense';
 }
-
-function setListening(on) {
-  listening = on;
-  document.getElementById('btn-voice').classList.toggle('listening', on);
-  document.getElementById('quick-add-input').placeholder = on
-    ? (voiceLang() === 'it-IT' ? 'Ti ascolto…' : 'Listening…')
-    : 'Type or say it: coffee 3,50';
-}
-
-function updateLangPill() {
-  document.getElementById('btn-voice-lang').textContent = voiceLang() === 'it-IT' ? 'IT' : 'EN';
-}
-
-function setupVoice() {
-  const btn = document.getElementById('btn-voice');
-  const langBtn = document.getElementById('btn-voice-lang');
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { btn.parentElement.style.display = 'none'; btn.closest('.quick-input-row').classList.add('no-voice'); return; }
-
-  updateLangPill();
-  langBtn.addEventListener('click', () => {
-    DATA.voiceLang = voiceLang() === 'it-IT' ? 'en-US' : 'it-IT';
-    saveData();
-    updateLangPill();
-    if (listening) recognition.stop();
-  });
-
-  recognition = new SR();
-  recognition.lang = voiceLang();
-  recognition.interimResults = true;
-  recognition.continuous = false;
-
-  recognition.addEventListener('result', (ev) => {
-    let transcript = '';
-    for (const res of ev.results) transcript += res[0].transcript;
-    transcript = transcript.trim();
-    document.getElementById('quick-add-input').value = transcript;
-    applyParsedToQuickForm(transcript);
-  });
-  recognition.addEventListener('end', () => setListening(false));
-  recognition.addEventListener('error', (ev) => {
-    setListening(false);
-    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-      showToast('Allow microphone access to dictate expenses');
-    } else if (ev.error === 'no-speech') {
-      showToast('Could not hear anything, try again');
-    }
-  });
-
-  btn.addEventListener('click', () => {
-    if (listening) { recognition.stop(); return; }
-    document.getElementById('quick-add-input').blur();
-    recognition.lang = voiceLang();
-    try { recognition.start(); setListening(true); } catch (e) {}
-  });
-}
-
 function openQuickAdd() {
+  if (typeof cancelVoice === 'function') cancelVoice();
   document.getElementById('form-quick-add').reset();
-  document.getElementById('quick-add-input').value = '';
-  document.getElementById('quick-preview').textContent = '';
-  document.getElementById('quick-date').value = todayISO();
+  document.getElementById('quick-date').value = addSheetDate();
+  renderDateNote();
   renderCategoryChips('quick-category-chips', null);
   setActiveToggle('quick-payment', 'card');
   setActiveToggle('quick-currency', DATA.lastCurrency || mainCurrency());
   setActiveToggle('quick-paidby', DATA.identity);
   updateConversion('quick');
   document.getElementById('modal-add').classList.remove('hidden');
-  document.getElementById('quick-add-input').focus();
 }
 function closeQuickAdd() {
-  if (listening && recognition) recognition.stop();
+  if (typeof cancelVoice === 'function') cancelVoice();
   document.getElementById('modal-add').classList.add('hidden');
 }
 
@@ -2017,10 +1885,20 @@ function registerServiceWorker() {
   // on screen keeps its old HTML. Reloading once the new worker takes control makes
   // the app pick up its own updates without anyone force quitting anything.
   let reloadingForUpdate = false;
+  // From Pluty (14 October 2026), ported 18 December 2026: the first install takes control with
+  // nothing to update, and an update never reloads under an open sheet or the identity screen,
+  // so an expense half typed is never lost. It waits until the app is opened again.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloadLater = false;
+  const busy = () => !!document.querySelector('.modal-overlay:not(.hidden)') || !document.getElementById('identity-setup').classList.contains('hidden');
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloadingForUpdate) return;
+    if (reloadingForUpdate || !hadController) return;
+    if (busy()) { reloadLater = true; return; }
     reloadingForUpdate = true;
     window.location.reload();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (reloadLater && document.visibilityState === 'visible' && !busy()) { reloadingForUpdate = true; window.location.reload(); }
   });
 
   navigator.serviceWorker.register('sw.js')
@@ -2087,10 +1965,8 @@ function finishInit() {
   // the amount in the main currency follows each key typed
   document.getElementById('quick-amount').addEventListener('input', () => updateConversion('quick'));
   document.getElementById('edit-amount').addEventListener('input', () => updateConversion('edit'));
-  document.getElementById('quick-add-input').addEventListener('input', (ev) => {
-    applyParsedToQuickForm(ev.target.value);
-  });
-  setupVoice();
+  ['input', 'change'].forEach(type => document.getElementById('quick-date').addEventListener(type, renderDateNote));
+  if (typeof setupVoice === 'function') setupVoice();
   document.getElementById('form-quick-add').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const note = document.getElementById('quick-note').value.trim();
@@ -2140,8 +2016,9 @@ function finishInit() {
     }
   });
 
-  document.getElementById('btn-settings').addEventListener('click', () => { showView('profile'); renderProfile(); });
-  document.getElementById('profile-back').addEventListener('click', () => { showView('dashboard'); renderDashboard(); });
+  // the letter on every tab; an older cached index.html has only #btn-settings, without the class
+  document.querySelectorAll('.letter-btn, #btn-settings').forEach(btn => btn.addEventListener('click', () => { showView('profile'); renderProfile(); }));
+  document.getElementById('profile-back').addEventListener('click', () => { showView(state.profileFrom || 'dashboard'); renderCurrentView(); });
   // optional: an older cached index.html has no back button here, and must not stop the start
   document.getElementById('tools-back')?.addEventListener('click', () => { showView('profile'); renderProfile(); });
   document.getElementById('btn-close-budgets').addEventListener('click', () => document.getElementById('modal-budgets').classList.add('hidden'));
@@ -2172,14 +2049,12 @@ function finishInit() {
     overlay.addEventListener('click', (ev) => { if (ev.target === overlay) overlay.classList.add('hidden'); });
   });
 
-  wireMoments();
   wireSearch();
   wireStats();
   wireHelp();
   wireSetSheet();
   wireExpenses();
   document.getElementById('loans-back').addEventListener('click', () => { showView(state.loansFrom || 'tools'); renderCurrentView(); });
-  document.getElementById('moments-back').addEventListener('click', () => showView('tools'));
 
   // An iPhone home screen app resumes without reloading, so "today" can go stale
   // overnight. When the app comes back on a new day, draw the screen again, and
@@ -2198,8 +2073,8 @@ function finishInit() {
   registerServiceWorker();
   refreshExchangeRate();
   startSharedSync();
-  // Trips are parked since 12 October 2026: no row in Tools and no automatic question.
-  // moments.js stays loaded so nothing saved is lost. See docs/features.md.
+  // Trips were removed on 18 December 2026 (moments.js deleted). Trips saved on a phone stay in
+  // DATA.moments and in the backup file, untouched. They were never in Firestore.
 }
 
 document.addEventListener('DOMContentLoaded', init);

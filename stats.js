@@ -4,8 +4,7 @@
    A tap on a slice, a mark or a tile turns the whole screen to that category.
 
    House spending only, like Home and Expenses: the personal category never counts here.
-   Every date is on the local calendar and pinned to midday, like the rest of app.js.
-   moments.js is the one file that works in UTC. */
+   Every date is on the local calendar and pinned to midday, like the rest of app.js. */
 
 function statsDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -164,9 +163,10 @@ function statsCurrentFrame() {
 }
 
 /* ---- the dates on screen, shared by Home, Expenses, Stats and a category ----
-   The bar gives today, this week, a month or a year. Any other day or span comes from the
-   calendar and is "picked": the pill then shows its dates and no button of the bar is on.
-   (From Pluty v40, 2 December 2026.) */
+   Day, Week, Month and Year sit in the sheet the pill opens and keep the dates on screen:
+   from October, Week is the last week of October. The arrows move by one day, week, month
+   or year. A span from the calendar is "picked": no button of the bar is on.
+   (From Pluty v40 to v43, ported 18 December 2026.) */
 function resetPeriod() {
   state.statsPeriod = 'month';
   state.statsOffset = 0;
@@ -174,54 +174,84 @@ function resetPeriod() {
   state.statsPicked = false;
 }
 // The month a budget is read for. None for a year or for picked dates: budgets are monthly.
+// The week that holds today belongs to this month, an older week to the month it begins in.
 function periodMonth() {
-  if (state.statsPicked || state.statsPeriod === 'year') return null;
-  return state.statsPeriod === 'month' ? statsCurrentFrame().start.slice(0, 7) : currentMonthKey();
+  if (state.statsPicked || state.statsPeriod === 'year' || state.statsPeriod === 'range') return null;
+  const frame = statsCurrentFrame();
+  return frame.period === 'week' && frame.current ? currentMonthKey() : frame.start.slice(0, 7);
 }
-// The text of the pill: the month for a day, a week or a month, else the year or the picked dates.
-function periodTitle(frame) {
-  if (!state.statsPicked && (frame.period === 'day' || frame.period === 'week')) return monthLabelShort(currentMonthKey());
-  return frame.label;
-}
-// The dates behind "today" and "this week". A week can begin in the month before the one in the pill.
-function periodDates(frame) {
-  if (state.statsPicked || (frame.period !== 'day' && frame.period !== 'week')) return '';
-  const named = (iso) => statsDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+// The dates of a day or a week, written out: "2 Dec", "30 Nov to 6 Dec". The year only when it is not this one.
+function periodNamed(frame, today = todayISO()) {
+  const year = today.slice(0, 4);
+  const withYear = frame.start.slice(0, 4) !== year || frame.end.slice(0, 4) !== year;
+  const named = (iso) => statsDate(iso).toLocaleDateString('en-GB', withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
   return frame.start === frame.end ? named(frame.start) : `${named(frame.start)} to ${named(frame.end)}`;
 }
-// Where an arrow goes. Today and this week have the month in the pill, so from there it opens
-// the month before or after.
-function periodStep(dir) {
-  const fromNow = !state.statsPicked && (state.statsPeriod === 'day' || state.statsPeriod === 'week');
-  return fromNow ? { period: 'month', offset: dir } : { period: state.statsPeriod, offset: state.statsOffset + dir };
+// The text of the pill says what is on screen, because the bar is out of view (v43):
+// the day, the days of the week, the month, the year or the picked dates.
+function periodTitle(frame, today = todayISO()) {
+  return frame.period === 'day' || frame.period === 'week' ? periodNamed(frame, today) : frame.label;
 }
-// The arrows stop at the first house expense and at today, or at an expense dated ahead, so
-// every saved expense can still be reached. The personal category never moves these stops.
+// The dates under "spent today" and "spent this week". Older days and weeks carry them in their own words.
+function periodDates(frame) {
+  if (!frame.current || (frame.period !== 'day' && frame.period !== 'week')) return '';
+  return periodNamed(frame);
+}
+// Where an arrow goes: one day, week, month or year from the one on screen (v43).
+function periodStep(dir) {
+  return { period: state.statsPeriod, offset: state.statsOffset + dir };
+}
+// A tap on Day, Week, Month or Year keeps the dates on screen (v43). From a month it is that
+// month's last day or last week, never past today. From an older week, Month and Year are the
+// ones that week begins in. The same button again changes nothing.
+function periodSwitch(to, today = todayISO(), firstDay = firstDayOfWeek()) {
+  const frame = statsFrame(state.statsPeriod, state.statsOffset, today, firstDay, state.statsRange);
+  const end = frame.end > today ? today : frame.end;
+  const at = frame.period === 'week' && !frame.current && (to === 'month' || to === 'year') ? frame.start : end;
+  const days = (a, b) => Math.round((statsDate(a) - statsDate(b)) / 864e5);
+  const [y, m] = at.split('-').map(Number);
+  const [ty, tm] = today.split('-').map(Number);
+  let offset;
+  if (to === 'day') offset = days(at, today);
+  else if (to === 'week') offset = Math.round(days(statsFrame('week', 0, at, firstDay).start, statsFrame('week', 0, today, firstDay).start) / 7);
+  else if (to === 'month') offset = (y - ty) * 12 + m - tm;
+  else offset = y - ty;
+  return { statsPeriod: to, statsOffset: offset, statsRange: null, statsPicked: false };
+}
+// True while the screen shows older (or later) dates than now: then "Back to today" is offered.
+function periodAway(frame) {
+  return state.statsPicked ? !frame.current : state.statsOffset !== 0;
+}
+// "Back to today": the same button of the bar, now. Picked dates go back to this month.
+function periodNow() {
+  if (state.statsPicked) resetPeriod();
+  else state.statsOffset = 0;
+}
+// Back is always open (v42): an older month can be reached to add what was spent then.
+// Forward stops at today, or at a house expense dated ahead, so every saved expense can be
+// reached. The personal category never moves this stop.
 function periodTarget(dir) {
   const to = periodStep(dir);
   const today = todayISO();
   const frame = statsFrame(to.period, to.offset, today, firstDayOfWeek(), state.statsRange);
-  const first = statsShared().reduce((min, e) => (e.date < min ? e.date : min), today);
   const last = statsShared().reduce((max, e) => (e.date > max ? e.date : max), today);
-  return { ...to, label: frame.label, open: dir < 0 ? frame.end >= first : frame.start <= last };
+  return { ...to, label: frame.label, open: dir < 0 || frame.start <= last };
 }
-// One tap on an arrow. A picked day that reaches today is Day again, with its button and its
-// budget. A picked span keeps moving by its own length.
+// One tap on an arrow. A picked span keeps moving by its own length.
 function periodMove(dir) {
   const to = periodTarget(dir);
   if (!to.open) return false;
   state.statsPeriod = to.period;
   state.statsOffset = to.offset;
-  if (to.period === 'day' && to.offset === 0) state.statsPicked = false;
   return true;
 }
-// Dates from the calendar. When they are exactly today, this week so far or a month (so far),
-// they are that button of the bar, so the budget stays in view.
+// Dates from the calendar. One day is Day on that day. When they are exactly this week so far
+// or a month (so far), they are that button of the bar, so the budget stays in view.
 function periodFromDates(from, to, today = todayISO(), firstDay = firstDayOfWeek()) {
   const end = to || from;
   if (from === end) {
     const offset = Math.round((statsDate(from) - statsDate(today)) / 864e5);
-    return { statsPeriod: 'day', statsOffset: offset, statsRange: null, statsPicked: offset !== 0 };
+    return { statsPeriod: 'day', statsOffset: offset, statsRange: null, statsPicked: false };
   }
   if (from === statsFrame('week', 0, today, firstDay).start && end === today) return { statsPeriod: 'week', statsOffset: 0, statsRange: null, statsPicked: false };
   const [y, m] = from.split('-').map(Number);
@@ -230,12 +260,14 @@ function periodFromDates(from, to, today = todayISO(), firstDay = firstDayOfWeek
   if (from.slice(8) === '01' && (end === statsFrame('month', offset, today, firstDay).end || (offset === 0 && end === today))) return { statsPeriod: 'month', statsOffset: offset, statsRange: null, statsPicked: false };
   return { statsPeriod: 'range', statsOffset: 0, statsRange: { from, to: end }, statsPicked: true };
 }
-// The phone stayed open past midnight. What was "now" follows the calendar. A picked day, an
-// older month or an older year stays the one that was on screen.
-function periodNewDay(before, today = todayISO()) {
+// The phone stayed open past midnight. What was "now" follows the calendar. An older day,
+// week, month or year stays the one that was on screen.
+function periodNewDay(before, today = todayISO(), firstDay = firstDayOfWeek()) {
   const [y, m] = before.split('-').map(Number);
   const [ty, tm] = today.split('-').map(Number);
-  if (state.statsPeriod === 'day' && state.statsPicked) state.statsOffset -= Math.round((statsDate(today) - statsDate(before)) / 864e5);
+  const days = (a, b) => Math.round((statsDate(a) - statsDate(b)) / 864e5);
+  if (state.statsPeriod === 'day' && state.statsOffset !== 0) state.statsOffset -= days(today, before);
+  else if (state.statsPeriod === 'week' && state.statsOffset !== 0) state.statsOffset -= Math.round(days(statsFrame('week', 0, today, firstDay).start, statsFrame('week', 0, before, firstDay).start) / 7);
   else if (state.statsPeriod === 'month' && state.statsOffset !== 0) state.statsOffset -= (ty - y) * 12 + tm - m;
   else if (state.statsPeriod === 'year' && state.statsOffset !== 0) state.statsOffset -= ty - y;
 }
@@ -250,11 +282,13 @@ function periodAverage(frame, spent) {
 }
 // A new app file next to an older cached index.html: its pills carry ids, not the shared classes.
 const OLD_PERIOD_IDS = { label: ['month-label', 'exp-month-label', 'stats-label'], prev: ['month-prev', 'exp-month-prev', 'stats-prev'], next: ['month-next', 'exp-month-next', 'stats-next'] };
-// The pill and the bar are the same on the three screens, so they are drawn together.
+// The pill is the same on the three screens and the bar sits in the sheet, so they are drawn together.
 function renderPeriod(frame) {
   const title = periodTitle(frame);
-  document.querySelectorAll('.period-label').forEach(el => { el.textContent = title; });
-  OLD_PERIOD_IDS.label.forEach(id => { const el = document.getElementById(id); if (el && !el.classList.contains('period-label')) el.textContent = title; });
+  // a day and its month never part, so a long pill breaks between the two dates ("19 Oct / to 25 Oct")
+  const kept = title.replace(/(^|[^\d])(\d{1,2}) (?=[^\d\s])/g, '$1$2\u00a0').replace(/ ([^\d\s]{1,3}) (?=\d)/g, ' $1\u00a0');
+  document.querySelectorAll('.period-label').forEach(el => { el.textContent = kept; });
+  OLD_PERIOD_IDS.label.forEach(id => { const el = document.getElementById(id); if (el && !el.classList.contains('period-label')) el.textContent = kept; });
   document.querySelectorAll('.stats-label-btn').forEach(el => {
     el.classList.toggle('long', title.length > 14);
     el.setAttribute('aria-label', `${title}. Choose dates`);
@@ -271,6 +305,8 @@ function renderPeriod(frame) {
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', String(on));
   });
+  const away = periodAway(frame);
+  document.querySelectorAll('.now-row').forEach(el => el.classList.toggle('hidden', !away));
 }
 
 function statsShared() {
@@ -369,9 +405,9 @@ function renderAnalysis() {
   let html = statsWheelHTML(cats, total, frame);
   // the budget of the month, or of the chosen category, also when nothing was spent in the period
   const facts = budgetFacts(sel);
-  if (facts) html += `<div class="facts stats-budget"><div><span>${facts.label}</span><strong class="${facts.over ? 'over' : ''}">${displayAmount(Math.abs(facts.left))}</strong></div><div><span>${state.statsPeriod === 'month' ? 'Budget' : 'Monthly budget'}</span><strong>${displayAmount(facts.budget)}</strong></div></div>`;
+  if (facts) html += `<div class="facts stats-budget">${facts.unused ? '' : `<div><span>${facts.label}</span><strong class="${facts.over ? 'over' : ''}">${displayAmount(Math.abs(facts.left))}</strong></div>`}<div><span>${state.statsPeriod === 'month' ? 'Budget' : 'Monthly budget'}</span><strong>${displayAmount(facts.budget)}</strong></div></div>`;
   if (!inPeriod.length) {
-    box.innerHTML = html + `<p class="exp-empty">${shared.length ? 'No expenses for the house in this period.' : 'Your first expense shows up here.'}</p>`;
+    box.innerHTML = html + `<p class="exp-empty">${shared.length ? (state.statsPeriod === 'month' ? `No expenses for the house in ${monthLabelShort(periodMonth())}${frame.current ? ' yet' : ''}.` : 'No expenses for the house in this period.') : 'Your first expense shows up here.'}</p>`;
     wireStatsScreen(cats, total, frame);
     return;
   }
@@ -480,10 +516,12 @@ function wireStatsScreen(cats, total, frame) {
 
 function wireStats() {
   document.querySelectorAll('.stats-period .toggle-btn').forEach(btn => btn.addEventListener('click', () => {
-    resetPeriod(); // every button means now: today, this week, this month, this year
-    state.statsPeriod = btn.dataset.value;
+    Object.assign(state, periodSwitch(btn.dataset.value));
+    // one tap: the sheet closes and the screen shows it (v43)
+    document.getElementById('modal-cal')?.classList.add('hidden');
     renderCurrentView();
   }));
+  document.querySelectorAll('.now-btn').forEach(el => el.addEventListener('click', () => { periodNow(); renderCurrentView(); }));
   const step = (dir) => { if (periodMove(dir)) renderCurrentView(); };
   document.querySelectorAll('.period-prev').forEach(el => el.addEventListener('click', () => step(-1)));
   document.querySelectorAll('.period-next').forEach(el => el.addEventListener('click', () => step(1)));
@@ -516,6 +554,9 @@ function openStatsCalendar() {
   cal.touched = false;
   renderStatsCalendar();
   document.getElementById('modal-cal').classList.remove('hidden');
+  // on a short phone the bar pushes the calendar down: the picked days, or today, open in view
+  const mark = document.querySelector('#cal-grid .cal-day.end, #cal-grid .cal-day.today');
+  if (mark && mark.scrollIntoView) mark.scrollIntoView({ block: 'nearest' });
 }
 
 function renderStatsCalendar() {
@@ -525,10 +566,9 @@ function renderStatsCalendar() {
   const days = new Date(y, m, 0, 12).getDate();
   const startDay = firstDayOfWeek() % 7;
   const spent = new Set(statsShared().map(e => e.date));
-  const earliest = statsShared().reduce((min, e) => (e.date < min ? e.date : min), today);
 
   document.getElementById('cal-month-label').textContent = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  document.getElementById('cal-prev').disabled = cal.month <= earliest.slice(0, 7);
+  document.getElementById('cal-prev').disabled = false; // older months are always open (v42)
   document.getElementById('cal-next').disabled = cal.month >= today.slice(0, 7);
 
   // 4 October 2026 is a Sunday: the seven names start from it

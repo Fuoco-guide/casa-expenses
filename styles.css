@@ -535,61 +535,6 @@ input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   margin-top: 2px;
 }
 
-.quick-input-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.quick-input-row input { flex: 1; min-width: 0; }
-
-.mic-btn {
-  width: 46px;
-  height: 46px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--card);
-  border: 1px solid var(--card-edge);
-  border-radius: 50%;
-  color: var(--ink);
-  cursor: pointer;
-}
-.mic-btn:active { background: var(--card-edge); }
-.mic-btn .icon { width: 20px; height: 20px; }
-
-.mic-btn.listening {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--white);
-  animation: mic-pulse 1.4s ease-out infinite;
-}
-@keyframes mic-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.45); }
-  70% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
-}
-
-.lang-pill {
-  flex-shrink: 0;
-  font-family: var(--font);
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--card);
-  border: 1px solid var(--card-edge);
-  border-radius: 20px;
-  padding: 8px 12px;
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-.lang-pill:active { background: var(--card-edge); }
-
-.quick-preview {
-  font-size: 13px;
-  color: var(--ink-soft);
-  min-height: 18px;
-}
-
 .field-label {
   font-size: 13px;
   font-weight: 500;
@@ -925,7 +870,7 @@ table.analysis-grid td.cell {
 }
 .settled-list { margin-top: 8px; }
 /* ==========================================================================
-   Moments (trips) and search. Added 2 August 2026.
+   Search. Added 2 August 2026 (trips removed 18 December 2026).
    ========================================================================== */
 
 .strip-label {
@@ -938,152 +883,6 @@ table.analysis-grid td.cell {
 .strip-label i { flex: 1; height: 1px; background: var(--card-edge); display: block; }
 
 .strip-cards { display: flex; flex-direction: column; gap: 8px; }
-
-.moment-card {
-  width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer;
-  background: var(--bg); border: 1.5px solid var(--accent);
-  border-radius: 16px; padding: 13px 15px;
-  display: flex; align-items: center; gap: 12px;
-  transition: transform 0.12s ease, background 0.12s ease;
-}
-.moment-card:active { transform: scale(0.98); background: var(--card); }
-.mc-emoji { font-size: 22px; line-height: 1; }
-.mc-text { flex: 1; min-width: 0; }
-.mc-name { display: block; font-weight: 600; font-size: 15px; }
-.mc-date { display: block; font-size: 12px; color: var(--ink-soft); margin-top: 1px; }
-.mc-amt {
-  font-family: var(--font); font-weight: 600; font-size: 17px;
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-
-/* --- trip detail. Same anatomy as the category screen. --- */
-.moment-head { text-align: center; margin: 6px 0 18px; }
-.moment-total {
-  font-family: var(--font); font-weight: 600; font-size: 40px;
-  font-variant-numeric: tabular-nums; line-height: 1.05;
-}
-.moment-meta { font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
-
-.moment-split {
-  background: var(--card); border-radius: var(--radius);
-  padding: 14px 16px; margin-bottom: 14px;
-}
-.ms-row {
-  display: flex; justify-content: space-between; align-items: baseline;
-  font-size: 14px; margin-bottom: 8px; font-variant-numeric: tabular-nums;
-}
-.ms-row:last-child { margin-bottom: 0; }
-.ms-bar {
-  height: 7px; border-radius: 4px; background: var(--track);
-  overflow: hidden; margin: 4px 0 10px;
-}
-.ms-bar em { display: block; height: 100%; background: var(--accent); }
-.ms-diff { color: var(--ink-soft); }
-
-.moment-dropped {
-  font-size: 12px; color: var(--ink-soft); margin: 0 0 10px; text-align: center;
-}
-.moment-dropped.hidden { display: none; }
-
-.drop-btn {
-  flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
-  border: 1px solid var(--card-edge); background: var(--bg);
-  color: var(--ink-soft); font-size: 16px; line-height: 1; cursor: pointer;
-  margin-left: 6px;
-}
-.drop-btn:active { background: var(--card); }
-
-/* --- the question --- */
-.mp-head { text-align: center; margin-bottom: 16px; }
-.mp-eyebrow {
-  font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--ink-soft); font-weight: 600; margin-bottom: 6px;
-}
-.mp-head h2 {
-  font-family: var(--font); font-weight: 600; font-size: 22px;
-  margin: 0 0 8px;
-}
-.mp-why { font-size: 12.5px; color: var(--ink-soft); margin: 0; line-height: 1.5; }
-
-.mp-list {
-  list-style: none; margin: 0 0 4px; padding: 0;
-  max-height: 168px; overflow-y: auto;
-}
-.mp-list li {
-  display: flex; justify-content: space-between; gap: 12px;
-  padding: 7px 2px; border-bottom: 1px solid var(--card-edge);
-  font-size: 13.5px;
-}
-.mp-list li:last-child { border-bottom: 0; }
-.mp-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mp-amt { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-
-.mp-total {
-  display: flex; justify-content: space-between; align-items: baseline;
-  padding: 10px 2px 14px; border-top: 1.5px solid var(--ink);
-  margin-bottom: 16px; font-size: 14px;
-}
-.mp-total strong {
-  font-family: var(--font); font-size: 19px;
-  font-variant-numeric: tabular-nums;
-}
-
-.mp-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
-#moment-name {
-  width: 100%; padding: 13px 15px; border-radius: 14px;
-  border: 1px solid var(--card-edge); background: var(--white);
-  font: inherit; font-size: 16px; color: var(--ink); margin-bottom: 12px;
-}
-#moment-name:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-.emoji-row { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
-.emoji-chip {
-  width: 40px; height: 40px; border-radius: 12px; font-size: 19px; cursor: pointer;
-  border: 1.5px solid var(--card-edge); background: var(--white); line-height: 1;
-}
-.emoji-chip.active { border-color: var(--accent); background: var(--card); }
-
-.mp-dates { display: flex; gap: 10px; margin-bottom: 16px; }
-.mp-dates label {
-  flex: 1; font-size: 12px; color: var(--ink-soft);
-  display: flex; flex-direction: column; gap: 5px;
-}
-.mp-dates input {
-  padding: 11px 12px; border-radius: 12px; border: 1px solid var(--card-edge);
-  background: var(--white); font: inherit; font-size: 15px; color: var(--ink);
-}
-
-.mp-actions { display: flex; gap: 10px; margin-top: 10px; }
-.btn-quiet {
-  flex: 1; padding: 12px; border-radius: 14px; cursor: pointer;
-  border: 1px solid var(--card-edge); background: transparent;
-  font: inherit; font-size: 14px; color: var(--ink-soft);
-}
-.btn-quiet:active { background: var(--card); }
-
-/* --- Moments tab and the join toast --- */
-.moments-summary {
-  background: var(--card); border-radius: var(--radius);
-  padding: 16px; margin-bottom: 18px; text-align: center;
-}
-.moments-summary strong {
-  display: block; font-family: var(--font); font-weight: 600;
-  font-size: 30px; font-variant-numeric: tabular-nums; line-height: 1.1;
-}
-.moments-summary span { font-size: 13px; color: var(--ink-soft); }
-
-.moments-year { margin-bottom: 20px; }
-.moments-year:last-child { margin-bottom: 0; }
-
-.moment-toast {
-  display: flex; align-items: center; gap: 12px; justify-content: space-between;
-}
-.moment-toast.hidden { display: none; }
-.moment-toast button {
-  flex: 0 0 auto; background: transparent; border: 0; cursor: pointer;
-  color: var(--accent); font: inherit; font-size: 13px; font-weight: 600;
-  text-decoration: underline; padding: 0;
-}
 
 /* --- search --- */
 .search-bar {
@@ -1240,14 +1039,13 @@ table.analysis-grid td.cell {
 
 /* dark overrides for older pieces */
 .topbar h1 { font-size: 24px; font-weight: 800; }
-.moment-toast button { color: var(--white); }
 .search-summary { background: var(--card); margin-top: 16px; }
 .search-results .expense-list { margin: 0 0 18px; }
 .strip-label { margin-top: 16px; }
 
 /* reviewer pass, 10 October 2026 */
 input::placeholder { color: var(--ink-soft); opacity: 1; }
-input[type="text"], input[type="number"], input[type="date"], #moment-name, .mp-dates input, .toggle-group { border-color: rgba(255, 255, 255, 0.34); }
+input[type="text"], input[type="number"], input[type="date"], .toggle-group { border-color: rgba(255, 255, 255, 0.34); }
 .icon-btn { width: 44px; height: 44px; }
 
 /* add and edit sheet, 12 October 2026: the amount leads, one wide save button */
@@ -1262,7 +1060,6 @@ input[type="text"], input[type="number"], input[type="date"], #moment-name, .mp-
   color: var(--ink); cursor: pointer;
 }
 .sheet-close .icon { width: 18px; height: 18px; }
-.sheet-form .quick-preview:empty { display: none; }
 .amt-row {
   display: flex; align-items: flex-end; gap: 12px;
   background: var(--card); border: 1px solid var(--card-edge);
@@ -1305,18 +1102,6 @@ input[type="text"], input[type="number"], input[type="date"], #moment-name, .mp-
 .tile b { font-weight: 500; max-width: 100%; text-align: center; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .tile.active { background: var(--accent); border-color: var(--accent); color: var(--white); }
 .tile.active b { font-weight: 600; }
-/* the mic and its language sit together inside the quick line */
-.sheet-form .quick-input-row { position: relative; }
-.sheet-form .quick-input-row input { padding-right: 104px; height: 52px; }
-.sheet-form .quick-input-row.no-voice input { padding-right: 14px; }
-.voice-group {
-  position: absolute; right: 5px; top: 4px; height: 44px;
-  display: flex; align-items: center;
-  background: rgba(255, 255, 255, 0.10); border-radius: 12px;
-}
-.voice-group .mic-btn { width: 46px; height: 44px; border: none; background: transparent; border-radius: 12px 0 0 12px; }
-.voice-group .lang-pill { height: 44px; min-width: 44px; padding: 0 12px 0 10px; border: none; background: transparent; border-radius: 0 12px 12px 0; color: var(--ink); border-left: 1px solid rgba(255, 255, 255, 0.28); }
-.voice-group .mic-btn.listening { background: var(--accent); color: var(--white); }
 .sheet-form input[type="text"], .sheet-form input[type="date"] { min-height: 48px; }
 .btn-wide { width: 100%; min-height: 54px; border-radius: 16px; font-size: 17px; font-weight: 700; margin-top: 4px; }
 /* on a short phone the form scrolls and the save button stays in reach */
@@ -1357,9 +1142,6 @@ input[type="text"], input[type="number"], input[type="date"], #moment-name, .mp-
   .period-nav .stats-label-btn.long { font-size: 12px; }
   .period-nav .stats-label-btn.long .icon { display: none; }
 }
-/* the bar stands close to the pill, and the ring close to the bar, so Home keeps its room */
-.topbar-dash + .stats-period { margin-top: 0; }
-.stats-period + .dial-wrap { margin-top: 16px; }
 .exp-dates { display: block; margin-top: 2px; font-size: 13px; color: #FFFFFF; }
 /* a long label in the figures row may take two lines, the amounts stay on one line */
 .facts { height: auto; min-height: 56px; }
@@ -1704,5 +1486,41 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 #form-budgets .modal-actions button { text-wrap: balance; }
 /* the grab handle keeps its height when a sheet is as tall as the screen allows */
 .modal-handle { flex: none; }
-/* Expenses: the bar now sits under the pill, so the total needs less empty room above it and more of the list shows (Uma, 2 December 2026) */
-.stats-period + .exp-hero { padding-top: 44px; }
+
+/* ==========================================================================
+   Batch A, 18 December 2026: Pluty v42 and v43 moved to Casa, and its mic.
+   ========================================================================== */
+/* Add by voice: a white round button next to Close, light blue with a soft ring while the
+   phone listens. The line under the title says what it heard (Pluty, 24 November 2026) */
+.sheet-mic {
+  width: 44px; height: 44px; margin-left: auto; margin-right: 10px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); border: none; border-radius: 50%;
+  color: var(--navy); cursor: pointer;
+}
+.sheet-mic .icon { width: 20px; height: 20px; }
+.sheet-mic.listening { background: #5CC8FF; box-shadow: 0 0 0 0 rgba(92, 200, 255, 0.55); animation: mic-ring 1.4s ease-out infinite; }
+@keyframes mic-ring { to { box-shadow: 0 0 0 14px rgba(92, 200, 255, 0); } }
+@media (prefers-reduced-motion: reduce) { .sheet-mic.listening { animation: none; box-shadow: 0 0 0 4px rgba(92, 200, 255, 0.45); } }
+/* once the mic was used, the line keeps room for two lines, so the header does not jump again */
+.voice-line { margin: -2px 0 6px; padding: 0; font-size: 15px; line-height: 1.4; color: var(--ink-soft); overflow-wrap: anywhere; }
+.voice-line.keep { min-height: 2.8em; }
+.voice-line.on { color: var(--ink); }
+/* v43: the bar lives in the sheet the pill opens, as wide as the sheet */
+.cal-sheet .stats-period { width: 100%; margin: 0 0 14px; }
+/* each button as wide as its word */
+.cal-sheet .stats-period .toggle-btn { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
+/* v43: one tap back to now, shown under the pill only while older dates are on screen.
+   The white pill is 32 high inside a 44 high button, so the finger has its room */
+.now-row { display: flex; justify-content: center; margin-top: -10px; }
+.now-btn { min-height: 44px; padding: 0 8px; border: 0; background: none; font: inherit; cursor: pointer; display: inline-flex; align-items: center; }
+.now-btn span { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 16px; background: #FFFFFF; color: var(--navy); font-size: 13px; font-weight: 700; }
+.now-row + .dial-wrap { margin-top: 16px; }
+.now-row:not(.hidden) + .dial-wrap { margin-top: 14px; }
+/* the row the sheet scrolls to stops above the foot with Show, not under it */
+.cal-day { scroll-margin-bottom: 96px; }
+/* v43: the Add sheet says so when the date is not today */
+#quick-date.not-today { border-color: #FFB020; box-shadow: 0 0 0 1px #FFB020; }
+.date-note { margin: 0 2px 12px; line-height: 1.3; font-size: 13.5px; font-weight: 600; color: #FFC861; text-align: center; }
+/* Expenses: with the bar inside the dates sheet the total sits as close to the pill as in Pluty v43 */
+.exp-hero { padding-top: 40px; }
