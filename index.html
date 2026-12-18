@@ -179,7 +179,11 @@
             <button type="button" class="toggle-btn" data-value="THB">THB</button>
           </div>
         </div>
-        <input type="text" id="quick-note" placeholder="What was it?" aria-label="What was it?" autocomplete="off" enterkeyhint="done" required>
+        <div class="note-field">
+          <input type="text" id="quick-note" placeholder="What was it? (optional)" aria-label="What was it? (optional)" autocomplete="off" enterkeyhint="done">
+          <button type="button" class="note-toggle" id="quick-note-toggle" aria-expanded="false" aria-controls="quick-details" aria-label="Add a note"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+        <textarea id="quick-details" class="note-details hidden" rows="3" maxlength="500" placeholder="Note" aria-label="Note"></textarea>
         <div class="tiles" id="quick-category-chips" role="group" aria-label="Category"></div>
         <div class="form-row">
           <input type="date" id="quick-date" aria-label="Date">
@@ -252,7 +256,11 @@
             <button type="button" class="toggle-btn" data-value="THB">THB</button>
           </div>
         </div>
-        <input type="text" id="edit-note" placeholder="What was it?" aria-label="What was it?" autocomplete="off" enterkeyhint="done" required>
+        <div class="note-field">
+          <input type="text" id="edit-note" placeholder="What was it? (optional)" aria-label="What was it? (optional)" autocomplete="off" enterkeyhint="done">
+          <button type="button" class="note-toggle" id="edit-note-toggle" aria-expanded="false" aria-controls="edit-details" aria-label="Add a note"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+        <textarea id="edit-details" class="note-details hidden" rows="3" maxlength="500" placeholder="Note" aria-label="Note"></textarea>
         <div class="tiles" id="edit-category-chips" role="group" aria-label="Category"></div>
         <div class="form-row">
           <input type="date" id="edit-date" aria-label="Date">

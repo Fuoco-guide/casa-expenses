@@ -146,7 +146,8 @@ function statsFrame(period, offset, today = todayISO(), firstDay = firstDayOfWee
     prevEnd: current ? statsISO(sameDay) : statsISO(prevLast),
     prevText: current ? `this time in ${prevName}` : prevName,
     prevTitle: prevName,
-    prevNote: current ? `the same days, 1 to ${t.getDate()}` : '',
+    // on the first of the month "1 to 1" read as a slip (Pluty v45)
+    prevNote: !current ? '' : t.getDate() === 1 ? 'the first day only' : `the same days, 1 to ${t.getDate()}`,
     barsTitle: 'Day by day', wide: false,
     pace: current ? { days, lived: t.getDate(), until: `${days} ${name}` } : null,
     bars: Array.from({ length: days }, (_, i) => {
@@ -361,6 +362,237 @@ function statsArrow(up) {
   return `<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="${up ? STATS_UP : STATS_DOWN}"/></svg>`;
 }
 
+/* ---- from Pluty v44 and v45 (batch C, 18 December 2026) ---- */
+
+// Casa speaks English only until batch E: the texts keep Pluty's {name} places, filled here.
+function fill(text, vars = {}) {
+  return String(text).replace(/\{(\w+)\}/g, (all, key) => (Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : all));
+}
+function capFirst(text) { return text ? text.charAt(0).toUpperCase() + text.slice(1) : text; }
+
+// The facts of a year (v45). Only finished months count, from the first month the app was
+// used in that year: a running month or a month before the first expense would be "least"
+// for no reason. `scope` is the chosen category or everything. Null under two finished months.
+function statsYearFacts(inPeriod, scope) {
+  const thisMonth = todayISO().slice(0, 7);
+  const used = inPeriod.map(e => e.date.slice(0, 7)).filter(m => m < thisMonth).sort();
+  if (!used.length) return null;
+  const months = [];
+  for (let d = new Date(+used[0].slice(0, 4), +used[0].slice(5, 7) - 1, 1, 12); ; d.setMonth(d.getMonth() + 1)) {
+    const key = statsISO(d).slice(0, 7);
+    if (key >= thisMonth || key.slice(0, 4) !== used[0].slice(0, 4)) break;
+    months.push({ key, name: d.toLocaleDateString('en-GB', { month: 'short' }).replace('.', ''), total: totalFor(scope.filter(e => e.date.slice(0, 7) === key)) });
+  }
+  if (months.length < 2) return null;
+  // the first of two equal months wins, so the answer never changes between two opens.
+  // The running month can only grow: it is the highest as soon as it passes the others (Nora)
+  const running = used[0].slice(0, 4) === thisMonth.slice(0, 4)
+    ? { key: thisMonth, name: new Date(+thisMonth.slice(0, 4), +thisMonth.slice(5, 7) - 1, 1, 12).toLocaleDateString('en-GB', { month: 'short' }).replace('.', ''), total: totalFor(scope.filter(e => e.date.slice(0, 7) === thisMonth)) }
+    : null;
+  const most = months.concat(running ? [running] : []).reduce((a, b) => (b.total > a.total + 0.005 ? b : a));
+  const least = months.reduce((a, b) => (b.total < a.total - 0.005 ? b : a));
+  // the average and the lowest count finished months only, and the label names them (Uma)
+  return { average: months.reduce((sum, m) => sum + m.total, 0) / months.length, most, least, from: months[0].name, to: months[months.length - 1].name };
+}
+
+// compare with: no earlier period, or tracking began after that period started.
+// Each category against the period before, the biggest change first.
+function statsCategoryChanges(frame, shared, sel) {
+  const nowList = statsBetween(shared, frame.start, frame.spanEnd);
+  const beforeList = statsBetween(shared, frame.prevStart, frame.prevEnd);
+  return CATEGORIES.filter(c => isHouseCategory(c.id) && (!sel || c.id === sel)).map(cat => {
+    const a = totalFor(nowList.filter(e => e.category === cat.id));
+    const b = totalFor(beforeList.filter(e => e.category === cat.id));
+    return { cat, diff: a - b, any: a + b > 0 };
+  }).filter(x => x.any).sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff));
+}
+// One sentence at the top of Stats, Month only (v45): the category that moved most against
+// the month before, "Eating out: $108 more than November". Nothing for a change under one
+// unit, or with one category chosen (its own line under the wheel says it).
+function statsHeadline(frame, shared, sel) {
+  if (frame.period !== 'month' || sel || !statsCompare(frame, shared, null)) return '';
+  const top = statsCategoryChanges(frame, shared, null)[0];
+  if (!top || Math.abs(top.diff) < 1) return '';
+  // the same figure as the Compared row of that category, cents dropped where that row drops them (Uma)
+  const text = fill(top.diff > 0 ? '{amount} more than {when}' : '{amount} less than {when}', { amount: displayAmount(Math.abs(top.diff), narrowPhone() ? 8 : 11), when: frame.prevText });
+  return `<p class="stats-headline"><span class="stats-headline-mark" style="background:${categoryTone(top.cat)}">${categoryArtHTML(top.cat)}</span><span><b>${escapeHTML(top.cat.label)}:</b> ${text}</span></p>`;
+}
+
+
+
+/* ---- where the month is heading, and the month as one line (v44) ---- */
+
+// The values that tower over the rest. Sorted from the largest, the first place where one value
+// is more than five times the next is a gap: what stands above it (three values at most) is
+// "cut", and the chart is scaled to the rest, so a laptop never flattens every other day.
+// Two values always stay to scale.
+function statsCut(values) {
+  const order = values.map((v, i) => ({ v, i })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  let k = 0;
+  for (let n = 1; n <= 3 && order.length - n >= 2; n++) if (order[n - 1].v > 5 * order[n].v) { k = n; break; }
+  return { cap: order.length ? order[k].v : 0, cut: new Set(order.slice(0, k).map(x => x.i)) };
+}
+// What a month comes to at this pace: `list` is what was spent in `lived` days, `remaining`
+// days are still to come. A big expense that stands alone in its category (rent, a laptop:
+// over five times the usual expense, and nothing half its size beside it) is counted once.
+// Everything else is taken to go on at the same pace.
+function statsProjection(list, lived, remaining) {
+  const total = totalFor(list);
+  if (!list.length || lived < 1) return total;
+  const sizes = list.map(mainValue).sort((a, b) => a - b);
+  const usual = sizes[Math.floor((sizes.length - 1) / 2)];
+  const once = list.filter(e => mainValue(e) > 5 * usual && !list.some(o => o !== e && o.category === e.category && mainValue(o) >= mainValue(e) / 2));
+  return total + ((total - totalFor(once)) / lived) * remaining;
+}
+// The sentence under the wheel for the month that is running. Days are counted like Home
+// (monthPace: from the first expense when the app is new), and nothing is said before the
+// seventh day: one payment times thirty is not a forecast.
+// With a budget it answers the budget; without one it gives the figure, against last month when that is fair.
+function statsPaceLine(frame, shared, today = todayISO()) {
+  const month = frame.start.slice(0, 7);
+  const list = statsBetween(shared, frame.start, today);
+  const pace = monthPace(month, totalFor(list));
+  if (!pace.isCurrent || pace.daysSoFar < 7 || !list.length) return '';
+  const remaining = pace.days - Number(today.slice(8, 10));
+  // a forecast is "about": whole units, no cents (Nora, v44)
+  const whole = wholeAmount;
+  const facts = budgetFacts();
+  if (facts) {
+    if (facts.over) return ''; // the figures above already say it
+    const budgeted = CATEGORIES.filter(c => isHouseCategory(c.id) && budgetFor(c.id, month) > 0);
+    const ahead = statsProjection(list.filter(e => budgeted.some(c => c.id === e.category)), pace.daysSoFar, remaining) - facts.budget;
+    const scope = budgeted.length === 1 ? escapeHTML(budgeted[0].label) : fill('{n} categories', { n: budgeted.length });
+    if (ahead > 0.5) return { main: fill(facts.partial ? 'At this pace you go over budget on {scope} by {amount}' : 'At this pace you go over budget by {amount}', { amount: whole(ahead), scope }), sub: '' };
+    return { main: fill(facts.partial ? 'At this pace you stay under budget on {scope}' : 'At this pace you stay under budget', { scope }), sub: '' };
+  }
+  const about = Math.round(statsProjection(list, pace.daysSoFar, remaining));
+  const until = frame.pace.until.replace(/ /g, '\u00a0'); // a day and its month never part
+  const first = shared.reduce((min, e) => (e.date < min ? e.date : min), '9999-12-31');
+  const before = first <= frame.prevStart ? totalFor(statsBetween(shared, frame.prevStart, statsAddDays(frame.start, -1))) : 0;
+  const diff = Math.round(about - before);
+  const main = fill('At this pace about {amount} by {day}', { amount: whole(about), day: until });
+  // the part after the comma is its own smaller line under the main one (v45, option A)
+  if (before > 0 && diff !== 0) return { main, sub: fill(diff > 0 ? '{diff} more than all of {month}' : '{diff} less than all of {month}', { diff: whole(Math.abs(diff)), month: frame.prevTitle }) };
+  return { main, sub: '' };
+}
+
+// One month day by day as a running total, and the month before behind it. `prevScope` is
+// null when the month before cannot be compared fairly. Days that tower over the rest are
+// drawn shorter (`drawn`), the figures stay the real ones (`sum`).
+function statsLineModel(frame, scope, prevScope) {
+  const days = frame.bars.filter(b => !b.future);
+  const now = days.map(b => totalFor(statsBetween(scope, b.from, b.to)));
+  const prevDays = [];
+  if (prevScope) for (let iso = frame.prevStart; iso < frame.start; iso = statsAddDays(iso, 1)) prevDays.push(iso);
+  const prev = prevDays.map(iso => totalFor(statsBetween(prevScope, iso, iso)));
+  const tall = statsCut(now.concat(prev));
+  const run = (values, shift) => {
+    const sum = [0], drawn = [0];
+    values.forEach((v, i) => { sum.push(sum[i] + v); drawn.push(drawn[i] + (tall.cut.has(i + shift) ? tall.cap * 1.2 : v)); });
+    return { sum, drawn };
+  };
+  const a = run(now, 0), b = run(prev, now.length);
+  // with no month before to read against, the line starts on the day before the first expense
+  const first = now.findIndex(v => v > 0);
+  const cutDays = (values, shift) => values.map((v, i) => i + 1).filter(d => tall.cut.has(d - 1 + shift));
+  return {
+    n: Math.max(frame.bars.length, prev.length), upto: now.length, from: prev.length || first < 1 ? 0 : first, dates: days.map(d => d.from), prevDates: prevDays,
+    now, sum: a.sum, drawn: a.drawn, prev, prevSum: b.sum, prevDrawn: b.drawn,
+    cut: cutDays(now, 0), prevCut: cutDays(prev, now.length),
+    top: Math.max(a.drawn[a.drawn.length - 1], b.drawn[b.drawn.length - 1], 0.01) * 1.08,
+  };
+}
+const STATS_LINE = { w: 310, h: 132 };
+function statsLineHTML(m, frame, pace = '') {
+  const { w, h } = STATS_LINE;
+  const x = (d) => (d / m.n) * w, y = (v) => h - 2 - (v / m.top) * (h - 12);
+  const path = (drawn, from = 0) => drawn.map((v, d) => {
+    if (d < from) return '';
+    if (d === from) return `M${x(d).toFixed(1)},${y(v).toFixed(1)}`;
+    const mid = ((x(d - 1) + x(d)) / 2).toFixed(1);
+    return `C${mid},${y(drawn[d - 1]).toFixed(1)} ${mid},${y(v).toFixed(1)} ${x(d).toFixed(1)},${y(v).toFixed(1)}`;
+  }).join('');
+  // two small strokes across a step that is drawn shorter than it was
+  const breaks = (drawn, cut, cls) => cut.map(d => {
+    const bx = (x(d - 1) + x(d)) / 2, by = (y(drawn[d - 1]) + y(drawn[d])) / 2;
+    return `<path class="${cls}" d="M${(bx - 6).toFixed(1)},${(by + 1).toFixed(1)}l12,-5M${(bx - 6).toFixed(1)},${(by + 6).toFixed(1)}l12,-5"/>`;
+  }).join('');
+  const short = (iso) => statsDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).replace(/ /g, '\u00a0'); // "2 nov" never parts
+  const cutDates = m.cut.map(d => m.dates[d - 1]).concat(m.prevCut.map(d => m.prevDates[d - 1])).map(short);
+  const end = `${x(m.upto).toFixed(1)},${y(m.drawn[m.upto]).toFixed(1)}`;
+  return `<div class="stats-line">
+    <div class="sl-cap" id="sl-cap"></div>
+    <div class="sl-sum" id="sl-sum"></div>
+    <div class="sl-day" id="sl-day"></div>
+    ${m.prev.length ? '<div class="sl-cmp" id="sl-cmp"></div>' : ''}
+    <div class="sl-plot" id="sl-plot" role="slider" tabindex="0" aria-label="${frame.barsTitle}" aria-valuemin="${m.from + 1}" aria-valuemax="${m.upto}">
+      <svg viewBox="0 -8 ${w} ${h + 14}" aria-hidden="true">
+        <defs><linearGradient id="sl-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5CC8FF" stop-opacity=".34"/><stop offset="1" stop-color="#5CC8FF" stop-opacity="0"/></linearGradient></defs>
+        ${[0.25, 0.5, 0.75].map(f => `<line class="sl-grid" x1="0" x2="${w}" y1="${(h * f).toFixed(0)}" y2="${(h * f).toFixed(0)}"/>`).join('')}
+        ${m.prev.length ? `<path class="sl-before" d="${path(m.prevDrawn)}"/>${breaks(m.prevDrawn, m.prevCut, 'sl-break before')}` : ''}
+        <path d="${path(m.drawn, m.from)}L${x(m.upto).toFixed(1)},${h}L${x(m.from).toFixed(1)},${h}Z" fill="url(#sl-fill)"/>
+        <path class="sl-now" d="${path(m.drawn, m.from)}"/>${breaks(m.drawn, m.cut, 'sl-break')}
+        <line class="sl-guide" id="sl-guide" x1="0" x2="0" y1="-4" y2="${h}"/>
+        <circle class="sl-dot${frame.current ? ' today' : ''}" id="sl-dot" r="5.5" cx="${end.split(',')[0]}" cy="${end.split(',')[1]}"/>
+      </svg>
+    </div>
+    <div class="stats-axis placed">${[1, 8, 15, 22, 29].filter(d => d <= m.n).map(d => `<span style="left:${((d / m.n) * 100).toFixed(2)}%">${d}</span>`).join('')}</div>
+    <div class="sl-legend"><span><i></i>${escapeHTML(capFirst(frame.label))}</span>${m.prev.length ? `<span><i class="before"></i>${escapeHTML(capFirst(frame.prevTitle))}</span>` : ''}</div>
+    ${cutDates.length ? `<div class="sl-note">${fill('Drawn shorter to fit: {dates}', { dates: escapeHTML(cutDates.join(', ')) })}</div>` : ''}
+    ${pace ? `<div class="sl-pace"><b>${pace.main}</b>${pace.sub ? `<span>${pace.sub}</span>` : ''}</div>` : ''}
+  </div>`;
+}
+// A finger (or the arrow keys) moves along the line: the figures above it tell that day, what
+// was spent on it and the total up to it. Lifting the finger goes back to the last day.
+// Up and down still scroll the page (touch-action in the stylesheet).
+function wireStatsLine(m, frame) {
+  const plot = document.getElementById('sl-plot');
+  if (!plot) return;
+  const { w, h } = STATS_LINE;
+  const short = (iso) => statsDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const text = (id, value, html) => { const el = document.getElementById(id); if (el) el[html ? 'innerHTML' : 'textContent'] = value; };
+  let at = m.upto;
+  const show = (d) => {
+    if (!plot.isConnected) return; // a blur while the screen is drawn again
+    at = Math.min(m.upto, Math.max(m.from + 1, d));
+    const spent = m.now[at - 1];
+    const dayText = spent > 0.005 ? fill('{amount} on that day', { amount: displayAmount(spent) }) : fill('Nothing on that day');
+    text('sl-cap', fill('Spent by {date}', { date: short(m.dates[at - 1]) }));
+    text('sl-sum', displayAmount(m.sum[at]));
+    text('sl-day', dayText);
+    if (m.prev.length) {
+      const p = Math.min(at, m.prev.length), diff = m.sum[at] - m.prevSum[p], date = short(m.prevDates[p - 1]);
+      text('sl-cmp', Math.abs(diff) < 0.005 ? fill('The same as by {date}', { date })
+        : fill(diff > 0 ? '{amount} more than by {date}' : '{amount} less than by {date}', { amount: `<span class="stats-diff">${statsArrow(diff > 0)} ${displayAmount(Math.abs(diff))}</span>`, date }), true);
+    }
+    const cx = ((at / m.n) * w).toFixed(1), cy = (h - 2 - (m.drawn[at] / m.top) * (h - 12)).toFixed(1);
+    const dot = document.getElementById('sl-dot'), guide = document.getElementById('sl-guide');
+    dot.setAttribute('cx', cx); dot.setAttribute('cy', cy);
+    guide.setAttribute('x1', cx); guide.setAttribute('x2', cx);
+    guide.classList.toggle('on', at !== m.upto);
+    dot.classList.toggle('today', frame.current && at === m.upto); // amber means today only (Uma)
+    plot.setAttribute('aria-valuenow', String(at));
+    plot.setAttribute('aria-valuetext', `${short(m.dates[at - 1])}: ${dayText}, ${displayAmount(m.sum[at])}`);
+  };
+  const from = (ev) => { const r = plot.getBoundingClientRect(); return Math.round(((ev.clientX - r.left) / r.width) * m.n); };
+  let held = false;
+  plot.addEventListener('pointerdown', (ev) => { held = true; show(from(ev)); });
+  plot.addEventListener('pointermove', (ev) => { if (held || ev.pointerType === 'mouse') show(from(ev)); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => plot.addEventListener(type, () => { held = false; show(m.upto); }));
+  plot.addEventListener('keydown', (ev) => {
+    const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, Home: m.from + 1, End: m.upto }[ev.key];
+    if (to === undefined) return;
+    ev.preventDefault();
+    show(to);
+  });
+  plot.addEventListener('blur', () => show(m.upto));
+  show(m.upto);
+}
+
+// A closed wheel: one slice per category in its own colour, largest first from the top,
+// flat ends and a small gap, so it never reads as the "spent against budget" ring of Home.
+// A slice under 6% keeps its colour but gets no mark, the mark would not fit.
+
 // A closed wheel: one slice per category in its own colour, largest first from the top,
 // flat ends and a small gap, so it never reads as the "spent against budget" ring of Home.
 // A slice under 6% keeps its colour but gets no mark, the mark would not fit.
@@ -374,7 +606,7 @@ function statsWheelHTML(cats, total, frame) {
     arcs += `<circle class="stats-slice${dim}" data-cat="${cat.id}" cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${categoryTone(cat)}" stroke-width="${stroke}" stroke-dasharray="${dash.toFixed(1)} ${(len - dash).toFixed(1)}" stroke-dashoffset="${(-acc * len).toFixed(1)}" transform="rotate(-90 ${c} ${c})"/>`;
     if (share >= 0.06) {
       const a = (acc + share / 2) * 2 * Math.PI - Math.PI / 2;
-      marks += `<button type="button" class="stats-mark${dim}" data-cat="${cat.id}" style="background:${categoryTone(cat)};left:${(c + r * Math.cos(a)).toFixed(1)}px;top:${(c + r * Math.sin(a)).toFixed(1)}px">${categoryArtHTML(cat, 'art')}</button>`;
+      marks += `<button type="button" class="stats-mark${dim}" data-cat="${cat.id}" style="background:${categoryTone(cat)};left:${(c + r * Math.cos(a)).toFixed(1)}px;top:${(c + r * Math.sin(a)).toFixed(1)}px">${categoryArtHTML(cat)}</button>`;
     }
     acc += share;
   });
@@ -402,12 +634,13 @@ function renderAnalysis() {
   renderPeriod(frame);
 
   const box = document.getElementById('analysis-content');
-  let html = statsWheelHTML(cats, total, frame);
+  // the sentence of the biggest change needs something in the month on screen (Pluty v45)
+  let html = (inPeriod.length ? statsHeadline(frame, shared, sel) : '') + statsWheelHTML(cats, total, frame);
   // the budget of the month, or of the chosen category, also when nothing was spent in the period
   const facts = budgetFacts(sel);
-  if (facts) html += `<div class="facts stats-budget">${facts.unused ? '' : `<div><span>${facts.label}</span><strong class="${facts.over ? 'over' : ''}">${displayAmount(Math.abs(facts.left))}</strong></div>`}<div><span>${state.statsPeriod === 'month' ? 'Budget' : 'Monthly budget'}</span><strong>${displayAmount(facts.budget)}</strong></div></div>`;
+  if (facts) html += `<div class="facts stats-budget">${facts.unused ? '' : `<div><span>${facts.label}</span><strong class="${facts.over ? 'over' : ''}">${displayAmount(Math.abs(facts.left))}</strong></div>`}<div><span>${(state.statsPeriod === 'month' ? 'Budget' : 'Monthly budget') + (facts.partial ? ` on ${escapeHTML(budgetScopeName(periodMonth()))}` : '')}</span><strong>${displayAmount(facts.budget)}</strong></div></div>`;
   if (!inPeriod.length) {
-    box.innerHTML = html + `<p class="exp-empty">${shared.length ? (state.statsPeriod === 'month' ? `No expenses for the house in ${monthLabelShort(periodMonth())}${frame.current ? ' yet' : ''}.` : 'No expenses for the house in this period.') : 'Your first expense shows up here.'}</p>`;
+    box.innerHTML = html + `<p class="exp-empty">${shared.length ? (state.statsPeriod === 'month' ? `No expenses for the house in ${frame.current ? monthLabel(periodMonth()) + ' yet. Tap + to add one' : monthLabelShort(periodMonth())}.` : 'No expenses for the house in this period.') : 'Your first expense shows up here.'}</p>`;
     wireStatsScreen(cats, total, frame);
     return;
   }
@@ -419,23 +652,24 @@ function renderAnalysis() {
     lines.push(Math.abs(cmp.diff) < 0.005
       ? `<div>The same as ${frame.prevText}</div>`
       : `<div><span class="stats-diff">${statsArrow(cmp.diff > 0)} ${displayAmount(Math.abs(cmp.diff))}</span> ${cmp.diff > 0 ? 'more' : 'less'} than ${frame.prevText}</div>`);
-  } else if (frame.period === 'year') {
-    // an average only means something over finished months
-    const thisMonth = todayISO().slice(0, 7);
-    const finished = scope.filter(e => e.date.slice(0, 7) < thisMonth);
-    const months = new Set(inPeriod.filter(e => e.date.slice(0, 7) < thisMonth).map(e => e.date.slice(0, 7)));
-    if (months.size >= 2) lines.push(`<div>Average ${displayAmount(totalFor(finished) / months.size)} a month</div>`);
   }
+  // Pluty v45, option A: under the wheel only the line against the period before. Where the
+  // month is heading goes to the foot of the line card, "Paid as" to the very end of the page.
   const paid = statsByCurrency(scope);
-  if (paid.length > 1) lines.push(`<div class="soft">Paid as ${paid.map(p => formatMoney(p.amount, p.code)).join(' and ')}</div>`);
-  if (frame.pace && !sel) lines.push(`<div class="soft">At this pace about ${displayAmount(Math.round((total / frame.pace.lived) * frame.pace.days))} by ${frame.pace.until}</div>`);
-  // the pace is for the whole month only. Its line keeps its height while a category is chosen, so the tiles do not jump
-  if (frame.pace && sel) lines.push('<div class="soft" aria-hidden="true">&nbsp;</div>');
+  const paidHTML = paid.length > 1 ? `<p class="stats-paid">Paid as ${paid.map(p => formatMoney(p.amount, p.code)).join(' and ')}</p>` : '';
+  const pace = frame.pace && !sel ? statsPaceLine(frame, shared) : '';
   if (statsIsEstimate()) lines.push('<div class="soft">Converted at today\u2019s rate</div>');
-  html += `<div class="stats-lines">${lines.join('')}</div>`;
+  if (lines.length) html += `<div class="stats-lines">${lines.join('')}</div>`;
+  // Year (Pluty v45): the average month, the month with most and the one with least
+  const year = frame.period === 'year' ? statsYearFacts(inPeriod, scope) : null;
+  if (year) html += `<div class="facts stats-year">
+      <div><span>Average, ${escapeHTML(year.from)} to ${escapeHTML(year.to)}</span><strong>${displayAmount(year.average, 9)}</strong></div>
+      <div><span>Highest, ${escapeHTML(year.most.name)}</span><strong>${displayAmount(year.most.total, 9)}</strong></div>
+      <div><span>Lowest, ${escapeHTML(year.least.name)}</span><strong>${displayAmount(year.least.total, 9)}</strong></div>
+    </div>`;
 
   html += `<div class="tiles stats-tiles">${cats.map(({ cat, total: v }) =>
-    `<button type="button" class="tile stats-tile${sel === cat.id ? ' active' : ''}" data-cat="${cat.id}" aria-pressed="${sel === cat.id}"><span class="tile-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span><strong>${displayAmount(v)}</strong><b>${escapeHTML(cat.label)}</b></button>`).join('')}</div>`;
+    `<button type="button" class="tile stats-tile${sel === cat.id ? ' active' : ''}" data-cat="${cat.id}" aria-pressed="${sel === cat.id}"><span class="tile-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span><strong>${displayAmount(v, 9)}</strong><b${hasLongWord(cat.label) ? ' class="long"' : ''}>${escapeHTML(cat.label)}</b></button>`).join('')}</div>`;
 
   // one small panel per person, only when two people use the app
   if (PEOPLE.length > 1) {
@@ -443,20 +677,27 @@ function renderAnalysis() {
       const sum = totalFor(scope.filter(e => (e.paidBy || PEOPLE[0].id) === p.id));
       const amount = displayAmount(sum);
       // a six digit baht figure gets a smaller size so it stays inside the panel
-      return `<div class="stats-person"><span class="stats-avatar"${avatarTone(p)} aria-hidden="true">${escapeHTML(p.label.charAt(0))}</span><span class="stats-person-text"><small>${escapeHTML(p.label)}</small><strong class="${amount.length > 10 ? 'long' : ''}">${amount}</strong></span></div>`;
+      return `<div class="stats-person"><span class="stats-avatar"${avatarTone(p)} aria-hidden="true">${escapeHTML(p.label.charAt(0))}</span><span class="stats-person-text"><small>${escapeHTML(p.label)}</small><strong class="${amount.length > (narrowPhone() ? 8 : 10) ? 'long' : ''}">${amount}</strong></span></div>`;
     }).join('')}</div>`;
   }
 
-  // the report over time, for every period longer than a day
-  if (frame.bars) {
+  // the report over time, for every period longer than a day. A month is one climbing line
+  // against the month before (Pluty v44), a week, a year and picked dates are bars.
+  const title = frame.bars ? `<h2 class="stats-h">${frame.barsTitle}${selCat ? `<small>${escapeHTML(selCat.label)} only</small>` : ''}</h2>` : '';
+  const line = frame.period === 'month' ? statsLineModel(frame, scope, cmp ? (sel ? shared.filter(e => e.category === sel) : shared) : null) : null;
+  if (line && line.upto) {
+    html += title + statsLineHTML(line, frame, pace);
+  } else if (frame.bars) {
     const values = frame.bars.map(b => (b.future ? 0 : totalFor(statsBetween(scope, b.from, b.to))));
-    const max = Math.max(...values, 0.01);
+    // one bar that towers over the rest is cut at the top, so the other bars stay readable
+    const tall = statsCut(values);
+    const max = Math.max(tall.cut.size ? tall.cap * 1.2 : Math.max(...values), 0.01);
     const top = values.indexOf(Math.max(...values));
     const barColour = (b) => (selCat ? categoryTone(selCat) : b.now ? (frame.period === 'year' ? '#FFFFFF' : 'var(--today)') : '');
-    html += `<h2 class="stats-h">${frame.barsTitle}${selCat ? `<small>${escapeHTML(selCat.label)} only</small>` : ''}</h2>`;
+    html += title;
     html += `<div class="stats-tagrow">${values[top] > 0 ? `<span class="stats-tag" style="left:clamp(72px, ${(((top + 0.5) / values.length) * 100).toFixed(1)}%, calc(100% - 72px))">${escapeHTML(frame.bars[top].tag)} · ${displayAmount(values[top])}</span>` : ''}</div>`;
     html += `<div class="stats-chart${frame.wide ? ' wide' : ''}" id="stats-chart" role="img">${frame.bars.map((b, i) =>
-      b.future ? '<i class="later"></i>' : `<i style="height:${Math.max(3, (values[i] / max) * 120).toFixed(0)}px;${barColour(b) ? `background:${barColour(b)}` : ''}"></i>`).join('')}</div>`;
+      b.future ? '<i class="later"></i>' : `<i${tall.cut.has(i) ? ' class="cut"' : ''} style="height:${tall.cut.has(i) ? 120 : Math.max(3, (values[i] / max) * 120).toFixed(0)}px;${barColour(b) ? `background:${barColour(b)}` : ''}"></i>`).join('')}</div>`;
     // in a month only five days carry a number, each placed under its own bar
     html += frame.wide
       ? `<div class="stats-axis">${frame.bars.map(b => `<span>${escapeHTML(b.label)}</span>`).join('')}</div>`
@@ -467,21 +708,17 @@ function renderAnalysis() {
 
   // each category against the period before
   if (cmp) {
-    const nowList = statsBetween(shared, frame.start, frame.spanEnd);
-    const beforeList = statsBetween(shared, frame.prevStart, frame.prevEnd);
-    const rows = CATEGORIES.filter(c => isHouseCategory(c.id) && (!sel || c.id === sel)).map(cat => {
-      const a = totalFor(nowList.filter(e => e.category === cat.id));
-      const b = totalFor(beforeList.filter(e => e.category === cat.id));
-      return { cat, diff: a - b, any: a + b > 0 };
-    }).filter(x => x.any).sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff));
+    const rows = statsCategoryChanges(frame, shared, sel);
     html += `<h2 class="stats-h">Compared with ${escapeHTML(frame.prevTitle)}${frame.prevNote ? `<small>${escapeHTML(frame.prevNote)}</small>` : ''}</h2>`;
     html += `<ul class="exp-day stats-cmp">${rows.map(({ cat, diff }) =>
       // arrow, amount and word each sit in their own column, so they line up down the list
-      `<li><span class="exp-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span><b>${escapeHTML(cat.label)}</b>${Math.abs(diff) < 0.005
+      `<li><span class="exp-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span><b>${escapeHTML(cat.label)}</b>${Math.abs(diff) < 0.005
         ? '<span class="stats-same">the same</span>'
-        : `<span class="stats-arrow">${statsArrow(diff > 0)}</span><span class="stats-amount">${displayAmount(Math.abs(diff))}</span><span class="stats-word">${diff > 0 ? 'more' : 'less'}</span>`}</li>`).join('')}</ul>`;
+        : `<span class="stats-arrow">${statsArrow(diff > 0)}</span><span class="stats-amount">${displayAmount(Math.abs(diff), narrowPhone() ? 8 : 11)}</span><span class="stats-word">${diff > 0 ? 'more' : 'less'}</span>`}</li>`).join('')}</ul>`;
   }
 
+  // the currencies the money was paid in close the page, small and grey (Pluty v45, option A)
+  html += paidHTML;
   box.innerHTML = html;
   // set as attributes, never written into the markup: escapeHTML leaves quotes alone
   const chart = document.getElementById('stats-chart');
@@ -498,6 +735,7 @@ function renderAnalysis() {
     li.querySelector('.exp-amt').innerHTML = `<b>${escapeHTML(amounts.main)}</b>${amounts.sub ? `<small>${escapeHTML(amounts.sub)}</small>` : ''}`;
     big.appendChild(li);
   });
+  if (line && line.upto) wireStatsLine(line, frame);
   wireStatsScreen(cats, total, frame);
 }
 

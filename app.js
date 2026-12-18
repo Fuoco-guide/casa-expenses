@@ -74,29 +74,25 @@ const DEFAULT_CATEGORIES = [
     keywords: ['gift','regalo','extra','other','present'] },
 ];
 
-// The picture of each category: Phosphor icons (MIT licence), kept here so they work
-// offline. `tone` is the one colour a category owns, `light` is the same hue for an icon
-// drawn straight on the dark background. `solid` goes inside the small ring on Home,
-// `art` (two tone) goes on the round mark in the Expenses list.
+// The picture of each category: Font Awesome Free 6 solid icons (v45, chosen for Pluty on 3 December 2026,
+// ported to Casa in batch C), kept here so they work offline. `tone` is the one colour a category
+// owns. `solid` is drawn in white on a round mark of that colour, the same on Home, in the
+// lists, in Stats and in the Add sheet. Each icon has its own box (`box`), never one size.
+// The comment below is the credit the icon licence asks for: it must stay in the code.
+/*! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc. */
 const CATEGORY_ART = {
-  bills: { tone: '#3B6BFF', light: '#9DB5FF',
-    solid: '<path d="M240,208H224V136l2.34,2.34A8,8,0,0,0,237.66,127L139.31,28.68a16,16,0,0,0-22.62,0L18.34,127a8,8,0,0,0,11.32,11.31L32,136v72H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16Zm-88,0H104V160a4,4,0,0,1,4-4h40a4,4,0,0,1,4,4Z"/>',
-    art: '<path d="M216,116.69V216H152V152H104v64H40V116.69l82.34-82.35a8,8,0,0,1,11.32,0Z" opacity="0.2"/><path d="M240,208H224V136l2.34,2.34A8,8,0,0,0,237.66,127L139.31,28.68a16,16,0,0,0-22.62,0L18.34,127a8,8,0,0,0,11.32,11.31L32,136v72H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16ZM48,120l80-80,80,80v88H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48Zm96,88H112V160h32Z"/>' },
-  transportation: { tone: '#12A37F', light: '#6FD9BC',
-    solid: '<path d="M216,128a39.3,39.3,0,0,0-6.27.5L175.49,37.19A8,8,0,0,0,168,32H136a8,8,0,0,0,0,16h26.46l32.3,86.13a40.13,40.13,0,0,0-18,25.87H136.54l-25-66.81A8,8,0,0,0,104,88H24a8,8,0,0,0,0,16h8v13.39A56.12,56.12,0,0,0,0,168a8,8,0,0,0,8,8h8.8a40,40,0,0,0,78.4,0h81.6A40,40,0,1,0,216,128ZM56,192a24,24,0,0,1-22.62-16H78.62A24,24,0,0,1,56,192Zm160,0a24,24,0,0,1-15.43-42.36l7.94,21.17a8,8,0,0,0,15-5.62L215.55,144H216a24,24,0,0,1,0,48Z"/>',
-    art: '<path d="M131,168H8a48,48,0,0,1,32-45.27V96h64Z" opacity="0.2"/><path d="M216,128a39.3,39.3,0,0,0-6.27.5L175.49,37.19A8,8,0,0,0,168,32H136a8,8,0,0,0,0,16h26.46l32.3,86.13a40.13,40.13,0,0,0-18,25.87H136.54l-25-66.81A8,8,0,0,0,104,88H24a8,8,0,0,0,0,16h8v13.39A56.12,56.12,0,0,0,0,168a8,8,0,0,0,8,8h8.8a40,40,0,0,0,78.4,0h81.6A40,40,0,1,0,216,128ZM56,192a24,24,0,0,1-22.62-16H78.62A24,24,0,0,1,56,192ZM16.81,160a40.07,40.07,0,0,1,25.86-29.73A8,8,0,0,0,48,122.73V104H98.46l21,56ZM216,192a24,24,0,0,1-15.43-42.36l7.94,21.17a8,8,0,0,0,15-5.62L215.55,144H216a24,24,0,0,1,0,48Z"/>' },
-  grocery: { tone: '#E08A1A', light: '#F5C078',
-    solid: '<path d="M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Z"/>',
-    art: '<path d="M224,64l-12.16,66.86A16,16,0,0,1,196.1,144H70.55L56,64Z" opacity="0.2"/><path d="M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Zm4-74.57A8,8,0,0,1,196.1,136H77.22L65.59,72H214.41Z"/>' },
-  dining: { tone: '#E0527F', light: '#F5A3BC',
-    solid: '<path d="M216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40Zm-96.11-1.31a8,8,0,1,0-15.78,2.63L111.89,88H88V40a8,8,0,0,0-16,0V88H48.11l7.78-46.68a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z"/>',
-    art: '<path d="M208,40V168H152S152,64,208,40Z" opacity="0.2"/><path d="M72,88V40a8,8,0,0,1,16,0V88a8,8,0,0,1-16,0ZM216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40ZM200,53.9c-32.17,24.57-38.47,84.42-39.7,106.1H200ZM119.89,38.69a8,8,0,1,0-15.78,2.63L112,88.63a32,32,0,0,1-64,0l7.88-47.31a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z"/>' },
-  debora: { tone: '#8B6BF0', light: '#C2B0FA',
-    solid: '<path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/>',
-    art: '<path d="M194.82,151.43l-55.09,20.3-20.3,55.09a7.92,7.92,0,0,1-14.86,0l-20.3-55.09-55.09-20.3a7.92,7.92,0,0,1,0-14.86l55.09-20.3,20.3-55.09a7.92,7.92,0,0,1,14.86,0l20.3,55.09,55.09,20.3A7.92,7.92,0,0,1,194.82,151.43Z" opacity="0.2"/><path d="M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z"/>' },
-  extra: { tone: '#16A0CC', light: '#7FD3EE',
-    solid: '<path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16h60a4,4,0,0,0,4-4V120H40V88h80v32h16V88h80v32H136v92a4,4,0,0,0,4,4h60a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM84.51,59a13.69,13.69,0,0,1-4.5-10A16.62,16.62,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92C109.71,70.39,94,67.43,84.51,59Zm87,0c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08,13.69,13.69,0,0,1,171.49,59Z"/>',
-    art: '<path d="M208,128v72a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8V128Z" opacity="0.2"/><path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08a13.69,13.69,0,0,1-4.5,10c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51Zm-64.09.36A16.63,16.63,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92-9.72-1-25.44-4-34.92-12.39a13.69,13.69,0,0,1-4.5-10A16.6,16.6,0,0,1,84.87,36.87ZM40,88h80v32H40Zm16,48h64v64H56Zm144,64H136V136h64Zm16-80H136V88h80v32Z"/>' },
+  bills: { tone: '#3B6BFF',
+    solid: '<path d="M575.8 255.5c0 18-15 32.1-32 32.1l-32 0 .7 160.2c0 2.7-.2 5.4-.5 8.1l0 16.2c0 22.1-17.9 40-40 40l-16 0c-1.1 0-2.2 0-3.3-.1c-1.4 .1-2.8 .1-4.2 .1L416 512l-24 0c-22.1 0-40-17.9-40-40l0-24 0-64c0-17.7-14.3-32-32-32l-64 0c-17.7 0-32 14.3-32 32l0 64 0 24c0 22.1-17.9 40-40 40l-24 0-31.9 0c-1.5 0-3-.1-4.5-.2c-1.2 .1-2.4 .2-3.6 .2l-16 0c-22.1 0-40-17.9-40-40l0-112c0-.9 0-1.9 .1-2.8l0-69.7-32 0c-18 0-32-14-32-32.1c0-9 3-17 10-24L266.4 8c7-7 15-8 22-8s15 2 21 7L564.8 231.5c8 7 12 15 11 24z"/>', box: '0 0 576 512' },
+  transportation: { tone: '#12A37F',
+    solid: '<path d="M280 32c-13.3 0-24 10.7-24 24s10.7 24 24 24l57.7 0 16.4 30.3L256 192l-45.3-45.3c-12-12-28.3-18.7-45.3-18.7L64 128c-17.7 0-32 14.3-32 32l0 32 96 0c88.4 0 160 71.6 160 160c0 11-1.1 21.7-3.2 32l70.4 0c-2.1-10.3-3.2-21-3.2-32c0-52.2 25-98.6 63.7-127.8l15.4 28.6C402.4 276.3 384 312 384 352c0 70.7 57.3 128 128 128s128-57.3 128-128s-57.3-128-128-128c-13.5 0-26.5 2.1-38.7 6L418.2 128l61.8 0c17.7 0 32-14.3 32-32l0-32c0-17.7-14.3-32-32-32l-20.4 0c-7.5 0-14.7 2.6-20.5 7.4L391.7 78.9l-14-26c-7-12.9-20.5-21-35.2-21L280 32zM462.7 311.2l28.2 52.2c6.3 11.7 20.9 16 32.5 9.7s16-20.9 9.7-32.5l-28.2-52.2c2.3-.3 4.7-.4 7.1-.4c35.3 0 64 28.7 64 64s-28.7 64-64 64s-64-28.7-64-64c0-15.5 5.5-29.7 14.7-40.8zM187.3 376c-9.5 23.5-32.5 40-59.3 40c-35.3 0-64-28.7-64-64s28.7-64 64-64c26.9 0 49.9 16.5 59.3 40l66.4 0C242.5 268.8 190.5 224 128 224C57.3 224 0 281.3 0 352s57.3 128 128 128c62.5 0 114.5-44.8 125.8-104l-66.4 0zM128 384a32 32 0 1 0 0-64 32 32 0 1 0 0 64z"/>', box: '0 0 640 512' },
+  grocery: { tone: '#E08A1A',
+    solid: '<path d="M0 24C0 10.7 10.7 0 24 0L69.5 0c22 0 41.5 12.8 50.6 32l411 0c26.3 0 45.5 25 38.6 50.4l-41 152.3c-8.5 31.4-37 53.3-69.5 53.3l-288.5 0 5.4 28.5c2.2 11.3 12.1 19.5 23.6 19.5L488 336c13.3 0 24 10.7 24 24s-10.7 24-24 24l-288.3 0c-34.6 0-64.3-24.6-70.7-58.5L77.4 54.5c-.7-3.8-4-6.5-7.9-6.5L24 48C10.7 48 0 37.3 0 24zM128 464a48 48 0 1 1 96 0 48 48 0 1 1 -96 0zm336-48a48 48 0 1 1 0 96 48 48 0 1 1 0-96z"/>', box: '0 0 576 512' },
+  dining: { tone: '#E0527F',
+    solid: '<path d="M416 0C400 0 288 32 288 176l0 112c0 35.3 28.7 64 64 64l32 0 0 128c0 17.7 14.3 32 32 32s32-14.3 32-32l0-128 0-112 0-208c0-17.7-14.3-32-32-32zM64 16C64 7.8 57.9 1 49.7 .1S34.2 4.6 32.4 12.5L2.1 148.8C.7 155.1 0 161.5 0 167.9c0 45.9 35.1 83.6 80 87.7L80 480c0 17.7 14.3 32 32 32s32-14.3 32-32l0-224.4c44.9-4.1 80-41.8 80-87.7c0-6.4-.7-12.8-2.1-19.1L191.6 12.5c-1.8-8-9.3-13.3-17.4-12.4S160 7.8 160 16l0 134.2c0 5.4-4.4 9.8-9.8 9.8c-5.1 0-9.3-3.9-9.8-9L127.9 14.6C127.2 6.3 120.3 0 112 0s-15.2 6.3-15.9 14.6L83.7 151c-.5 5.1-4.7 9-9.8 9c-5.4 0-9.8-4.4-9.8-9.8L64 16zm48.3 152l-.3 0-.3 0 .3-.7 .3 .7z"/>', box: '0 0 448 512' },
+  debora: { tone: '#8B6BF0',
+    solid: '<path d="M144 144l0 48 160 0 0-48c0-44.2-35.8-80-80-80s-80 35.8-80 80zM80 192l0-48C80 64.5 144.5 0 224 0s144 64.5 144 144l0 48 16 0c35.3 0 64 28.7 64 64l0 192c0 35.3-28.7 64-64 64L64 512c-35.3 0-64-28.7-64-64L0 256c0-35.3 28.7-64 64-64l16 0z"/>', box: '0 0 448 512' },
+  extra: { tone: '#16A0CC',
+    solid: '<path d="M190.5 68.8L225.3 128l-1.3 0-72 0c-22.1 0-40-17.9-40-40s17.9-40 40-40l2.2 0c14.9 0 28.8 7.9 36.3 20.8zM64 88c0 14.4 3.5 28 9.6 40L32 128c-17.7 0-32 14.3-32 32l0 64c0 17.7 14.3 32 32 32l448 0c17.7 0 32-14.3 32-32l0-64c0-17.7-14.3-32-32-32l-41.6 0c6.1-12 9.6-25.6 9.6-40c0-48.6-39.4-88-88-88l-2.2 0c-31.9 0-61.5 16.9-77.7 44.4L256 85.5l-24.1-41C215.7 16.9 186.1 0 154.2 0L152 0C103.4 0 64 39.4 64 88zm336 0c0 22.1-17.9 40-40 40l-72 0-1.3 0 34.8-59.2C329.1 55.9 342.9 48 357.8 48l2.2 0c22.1 0 40 17.9 40 40zM32 288l0 176c0 26.5 21.5 48 48 48l144 0 0-224L32 288zM288 512l144 0c26.5 0 48-21.5 48-48l0-176-192 0 0 224z"/>', box: '0 0 512 512' },
 };
 
 const PAY_ICONS = {
@@ -328,12 +324,22 @@ function escapeHTML(str) {
 }
 
 // A value held in the main currency, shown in the currency of the round button.
-function displayAmount(value) {
+// `room` (from Pluty v45): the most characters the place has. A figure longer than that drops
+// its cents first, so a tile on a narrow phone never cuts the currency sign.
+function displayAmount(value, room = 0) {
   const code = state.displayCurrency;
   const rate = rateFor(code);
   // a currency whose rate has not arrived yet shows the main value, never a zero
-  if (code === mainCurrency() || !rate) return mainMoney(value);
-  return formatMoney((value || 0) * rate, code);
+  if (code === mainCurrency() || !rate) return room ? fitMoney(value || 0, mainCurrency(), room) : mainMoney(value);
+  return room ? fitMoney((value || 0) * rate, code, room) : formatMoney((value || 0) * rate, code);
+}
+// The same amount with no cents, for a figure that is "about": a forecast. Built by the
+// formatter, never by cutting the text.
+function wholeAmount(value) {
+  const code = state.displayCurrency;
+  const rate = rateFor(code);
+  const [amount, shown] = code === mainCurrency() || !rate ? [value || 0, mainCurrency()] : [(value || 0) * rate, code];
+  return formatMoney(Math.round(amount), shown).replace(/,00(?=\D*$)/, '');
 }
 function updateCurrencyPills() {
   const code = state.displayCurrency;
@@ -748,6 +754,11 @@ function budgetFacts(catId = null) {
   else label = partial ? 'Budget left' : 'Left';
   return { budget, used, left: budget - used, over, partial, label, unused };
 }
+// What a budget on only some categories covers: the one name, or "3 categories". Not escaped.
+function budgetScopeName(month) {
+  const budgeted = CATEGORIES.filter(c => isHouseCategory(c.id) && budgetFor(c.id, month || currentMonthKey()) > 0);
+  return budgeted.length === 1 ? budgeted[0].label : `${budgeted.length} categories`;
+}
 // House spending only: a personal, Only mine or Apart category never counts in a house total.
 function sharedExpensesOn(iso) {
   return DATA.expenses.filter(e => e.date === iso && isHouseCategory(e.category));
@@ -804,13 +815,23 @@ function expensesByDay(span, pay = 'all', who = 'all') {
     .filter(e => pay === 'all' || e.payment === pay)
     .filter(e => who === 'all' || (e.paidBy || 'debora') === who);
   const days = [];
-  list.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(e => {
+  // newest first inside a day too (Pluty v45): the list holds them in the order they were
+  // saved, so it is turned round before the stable sort by date. Shared expenses arrive from
+  // Firestore in id order, so they are ordered by the time in their id or their saved time.
+  sortNewestFirst(list).forEach(e => {
     let day = days[days.length - 1];
     if (!day || day.date !== e.date) { day = { date: e.date, items: [], total: 0 }; days.push(day); }
     day.items.push(e);
     day.total += mainValue(e);
   });
   return days;
+}
+// Newest day first, and inside a day the one saved last on top. A shared expense has a
+// Firestore id with no time in it, so `savedAt` (written since batch C) says when it was saved;
+// an older one keeps the order it arrived in.
+function sortNewestFirst(list) {
+  const when = (e) => (typeof e.savedAt === 'number' ? e.savedAt : /^e\d{13}/.test(e.id || '') ? Number(e.id.slice(1, 14)) : 0);
+  return list.map((e, i) => ({ e, i })).sort((a, b) => b.e.date.localeCompare(a.e.date) || when(b.e) - when(a.e) || b.i - a.i).map(x => x.e);
 }
 // "Today", "Yesterday", or "Thursday 8 October", on the local calendar.
 function dayLabel(iso) {
@@ -825,8 +846,48 @@ function allMonthsWithData() {
   return Array.from(new Set(DATA.expenses.map(e => e.date.slice(0, 7)))).sort();
 }
 
-function addExpense({ note, amount, currency, date, category, payment, paidBy }) {
-  const record = { note, amount, currency, ...frozenFields(amount, currency), date, category, payment, paidBy };
+// The note is optional since batch C (Pluty v45). A phone on v41 or older shows `note` as the
+// title of the row, so while one may still exist an empty note is saved as the category name
+// (decided 18 Dec 2026). This version reads such a note as "no note": the row then shows the
+// category once, never twice. A longer note goes in its own field, `details`, which an older
+// phone never reads and keeps when it edits (updateDoc keeps unknown fields).
+const NOTE_FALLS_BACK_TO_CATEGORY = true;
+function savedNote(note, categoryId) {
+  if (note || !NOTE_FALLS_BACK_TO_CATEGORY) return note;
+  const cat = ALL_CATEGORIES.find(c => c.id === categoryId);
+  return cat ? cat.label : '';
+}
+// What the person wrote, or '' when the note is only the category name. `noteAuto` keeps the
+// name that was written for them, so a category renamed later still reads as "no note" (Rita).
+function ownNote(e) {
+  const note = typeof e.note === 'string' ? e.note.trim() : '';
+  if (typeof e.noteAuto === 'string' && note === e.noteAuto.trim()) return '';
+  const cat = ALL_CATEGORIES.find(c => c.id === e.category);
+  return cat && note.toLowerCase() === cat.label.trim().toLowerCase() ? '' : note;
+}
+// The title of a row: the note, or the category's name read at show time, so a renamed
+// category renames those rows too.
+function expenseTitle(e) {
+  const note = ownNote(e);
+  if (note) return note;
+  const cat = ALL_CATEGORIES.find(c => c.id === e.category);
+  return cat ? cat.label : (e.note || '');
+}
+function expenseDetails(e) {
+  return typeof e.details === 'string' ? e.details.trim() : '';
+}
+// A phone 350 wide or less (Pluty v45): tight figures drop their cents there, so they stay inside.
+function narrowPhone() {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 350px)').matches;
+}
+// A name with one word longer than ten letters gets the smaller size in a tile (Pluty v45).
+function hasLongWord(label) {
+  return String(label).split(/\s+/).some(w => w.length > 10);
+}
+
+function addExpense({ note, details, amount, currency, date, category, payment, paidBy }) {
+  const record = { note: savedNote(note, category), ...(note ? {} : { noteAuto: savedNote(note, category) }), savedAt: Date.now(), amount, currency, ...frozenFields(amount, currency), date, category, payment, paidBy };
+  if (details) record.details = details;
   DATA.lastCurrency = currency;
   if (FIREBASE_READY && isSharedCategory(category)) {
     addSharedExpense(record);
@@ -876,14 +937,36 @@ function updateExpense(id, fields) {
   Object.assign(e, updated);
   saveData();
 }
+// Returns what Undo needs to put the expense back, or false (Pluty v45, batch C).
+// A shared expense is deleted in the shared data and comes back there with the same id.
 function deleteExpense(id) {
-  const e = DATA.expenses.find(x => x.id === id);
-  if (e && FIREBASE_READY && isSharedCategory(e.category)) {
+  const index = DATA.expenses.findIndex(x => x.id === id);
+  if (index < 0) return false;
+  const record = { ...DATA.expenses[index] };
+  if (FIREBASE_READY && isSharedCategory(record.category)) {
+    if (!firestoreFns) { showToast('You need a connection to delete it'); return false; }
     deleteSharedExpense(id);
-    return;
+    return { record, index, data: DATA, shared: true };
   }
   DATA.expenses = DATA.expenses.filter(x => x.id !== id);
   saveData();
+  // `data` names the data it was deleted from: once that is replaced, Undo does nothing (Rita)
+  return { record, index, data: DATA, shared: false };
+}
+// Undo of a delete: the same record, same id, same frozen value. Never a copy.
+function restoreExpense({ record, index, data, shared }) {
+  if (data && data !== DATA) return false;
+  if (DATA.expenses.some(x => x.id === record.id)) return true;
+  if (shared) {
+    if (!firestoreFns) { showToast('Could not bring it back, check your connection'); return false; }
+    const { id, ...rest } = record;
+    firestoreFns.setDoc(firestoreFns.doc(firestoreDb, 'expenses', id), rest)
+      .catch(() => showToast('Could not bring it back, check your connection'));
+    return true;
+  }
+  DATA.expenses = DATA.expenses.slice(0, index).concat([record], DATA.expenses.slice(index));
+  saveData();
+  return true;
 }
 
 const FIREBASE_SDK_BASE = 'https://www.gstatic.com/firebasejs/10.12.2';
@@ -1080,20 +1163,17 @@ function ringCenterHTML(spent, budget, size) {
   `;
 }
 
-// A category without its own picture (none today) falls back to its line icon.
-function categoryArtHTML(cat, kind) {
+// One look everywhere (from Pluty v44 and v45): a solid white icon on the category's colour.
+// A category made in Settings, or a built in one given another icon there, carries its own.
+function categoryArtHTML(cat) {
   const art = CATEGORY_ART[cat.id];
-  if (!art || cat.lineIcon) return `<svg viewBox="0 0 24 24" class="cat-art line" aria-hidden="true"><path d="${cat.icon}"/></svg>`;
-  return `<svg viewBox="0 0 256 256" class="cat-art" fill="currentColor" aria-hidden="true">${kind === 'solid' ? art.solid : art.art}</svg>`;
+  if (!cat.lineIcon && art) return `<svg viewBox="${art.box}" class="cat-art" fill="currentColor" aria-hidden="true">${art.solid}</svg>`;
+  // the key names the drawing; a category that only carries the drawing is matched by it
+  const key = cat.iconKey && CUSTOM_ICONS[cat.iconKey] ? cat.iconKey : Object.keys(CUSTOM_ICONS).find(k => CUSTOM_ICONS[k] === cat.icon);
+  return customIconSVG(key || 'star');
 }
 // A category made or recoloured in Settings carries its own tone. The built in ones use their picture's.
 function categoryTone(cat) { return cat.tone || (CATEGORY_ART[cat.id] || {}).tone || COLORS.spent; }
-function categoryLight(cat) {
-  const art = CATEGORY_ART[cat.id];
-  if (art && !cat.lineIcon && (!cat.tone || cat.tone === art.tone)) return art.light;
-  // a made or recoloured category shows its own colour on the dark page
-  return cat.tone || '#FFFFFF';
-}
 
 // "343,27 €" as markup with the whole part large and the cents and sign smaller.
 function splitAmountHTML(text) {
@@ -1170,20 +1250,6 @@ function dialSVG(spent, budget) {
     ${arc}
   </svg>`;
 }
-// The small ring around a category picture: its spending against its own budget.
-function miniRingSVG(spent, budget, color) {
-  const size = 46, stroke = 3.5, r = (size - stroke) / 2, c = 2 * Math.PI * r, m = size / 2;
-  const over = budget > 0 && spent > budget;
-  const pct = budget > 0 ? Math.min(spent / budget, 1) : 0;
-  const arc = pct > 0
-    ? `<circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${over ? COLORS.over : color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * pct).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${m} ${m})"/>`
-    : '';
-  return `<svg class="ring-s" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
-    <circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${COLORS.track}" stroke-width="${stroke}"/>
-    ${arc}
-  </svg>`;
-}
-
 // The line inside a ring: "spent in November", "spent this week" with its dates under it.
 function periodSub(frame) {
   if (frame.period === 'month') return `spent in ${monthLabelShort(frame.start.slice(0, 7))}`;
@@ -1265,23 +1331,33 @@ function renderDashboard() {
   };
   section('Apart', CATEGORIES.filter(c => isApartCategory(c.id)));
   section('Only on my phone', CATEGORIES.filter(c => !isSharedCategory(c.id)));
+  // a tile with no budget keeps the room of the budget line when another one has a budget (v44)
+  const anyBudget = inMonth && CATEGORIES.some(c => budgetFor(c.id, periodMonth()) > 0);
   tiles.forEach(cat => {
     if (cat.nodeType === 1) { grid.appendChild(cat); return; }
     const spent = totalFor(expensesIn(frame).filter(e => e.category === cat.id));
     const budget = inMonth ? budgetFor(cat.id, periodMonth()) : 0;
     const over = budget > 0 && spent > budget;
-    const amount = displayAmount(spent);
+    // 7 on a narrow phone (Pluty v45): "420,00 €" lost its sign at 320, so it shows "420 €"
+    // on a narrow phone the tile puts its mark above the text, so the figure keeps its cents (Uma)
+    const amount = displayAmount(spent, 10);
+    const longName = cat.label.length > 11;
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'category-card';
+    // the category's colour as a full round mark with its white icon, and the budget as a thin
+    // line under the name, red with the words when it is passed (Pluty v44)
     card.innerHTML = `
-      <span class="cat-mini">${miniRingSVG(spent, budget, categoryTone(cat))}<span class="g" style="color:${categoryLight(cat)}">${categoryArtHTML(cat, 'solid')}</span></span>
+      <span class="cat-mini" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span>
       <span class="cat-text">
         <span class="cat-amount ${amount.length > 8 ? 'long' : ''} ${spent > 0 ? '' : 'zero'}">${amount}</span>
-        ${over ? `<span class="cat-over">${displayAmount(spent - budget)} over</span>` : ''}
-        <span class="cat-name">${escapeHTML(cat.label)}</span>
+        ${over ? `<span class="cat-over">${displayAmount(spent - budget, 10)} over</span>` : ''}
+        <span class="cat-name${longName ? ' long' : ''}">${escapeHTML(cat.label)}</span>
+        ${budget > 0 ? `<span class="cat-bar${over ? ' over' : ''}" aria-hidden="true"><i style="width:${Math.round(Math.min(spent / budget, 1) * 100)}%;${over ? '' : `background:${categoryTone(cat)}`}"></i></span>` : (anyBudget ? '<span class="cat-bar none" aria-hidden="true"></span>' : '')}
       </span>
     `;
+    // the budget line is hidden from screen readers, so the spoken label carries it (Uma)
+    card.setAttribute('aria-label', [cat.label, amount, over ? `${displayAmount(spent - budget)} over budget` : budget > 0 ? `${Math.round((spent / budget) * 100)}% of ${displayAmount(budget)} budget` : ''].filter(Boolean).join(', '));
     card.addEventListener('click', () => openCategory(cat.id));
     grid.appendChild(card);
   });
@@ -1298,20 +1374,22 @@ function expenseDayRowEl(e, hideCategory = false, withDate = false) {
   li.className = 'exp-row';
   const cat = ALL_CATEGORIES.find(c => c.id === e.category);
   const person = PEOPLE.find(p => p.id === (e.paidBy || 'debora'));
-  const catLabel = [withDate ? formatDateShort(e.date) : '', cat && !hideCategory ? cat.label : ''].filter(Boolean).join(' · ');
+  // with no note the title is the category already, so the line under it does not repeat it
+  const catLabel = [withDate ? formatDateShort(e.date) : '', cat && !hideCategory && ownNote(e) ? cat.label : ''].filter(Boolean).join(' · ');
+  const details = expenseDetails(e);
   const paid = [person ? person.label : '', e.payment === 'cash' ? 'cash' : ''].filter(Boolean).join(', ');
   const detail = [catLabel, paid].filter(Boolean).join(' · ');
   const eurNote = e.currency !== mainCurrency() ? `<small>&asymp; ${mainMoney(mainValue(e))}</small>` : '';
   li.innerHTML = `
     <button type="button">
-      <span class="exp-mark" style="background:${cat ? categoryTone(cat) : COLORS.track}">${cat ? categoryArtHTML(cat, 'art') : ''}</span>
-      <span class="exp-main"><b>${escapeHTML(e.note)}</b><small><span class="c">${escapeHTML(catLabel)}</span><span class="w">${escapeHTML(catLabel && paid ? ' · ' : '')}${escapeHTML(paid)}</span></small></span>
+      <span class="exp-mark" style="background:${cat ? categoryTone(cat) : COLORS.track}">${cat ? categoryArtHTML(cat) : ''}</span>
+      <span class="exp-main"><b>${escapeHTML(expenseTitle(e))}</b><small><span class="c">${escapeHTML(catLabel)}</span><span class="w">${escapeHTML(catLabel && paid ? ' · ' : '')}${escapeHTML(paid)}</span></small>${details ? `<span class="exp-details">${escapeHTML(details)}</span>` : ''}</span>
       <span class="exp-amt"><b>${formatMoney(e.amount, e.currency)}</b>${eurNote}</span>
     </button>
   `;
   const btn = li.querySelector('button');
   // set as an attribute value, never written into the markup: escapeHTML leaves quotes alone
-  const spoken = ['Edit ' + e.note, detail, formatMoney(e.amount, e.currency)];
+  const spoken = ['Edit ' + expenseTitle(e), detail, details ? 'note: ' + details : '', formatMoney(e.amount, e.currency)];
   if (e.currency !== mainCurrency()) spoken.push('about ' + mainMoney(mainValue(e)));
   btn.setAttribute('aria-label', spoken.filter(Boolean).join(', '));
   btn.addEventListener('click', () => openEditModal(e.id));
@@ -1469,7 +1547,7 @@ function renderTodayCard(card) {
   if (toggle) toggle.addEventListener('click', () => { state.todayOpen = !state.todayOpen; renderTodayCard(card); });
   if (open) {
     const listEl = card.querySelector('.today-list');
-    list.forEach(e => listEl.appendChild(todayRowEl(e)));
+    sortNewestFirst(list).forEach(e => listEl.appendChild(todayRowEl(e)));
   }
 }
 function todayRowEl(e) {
@@ -1480,7 +1558,7 @@ function todayRowEl(e) {
   // a real button, so it is announced and focusable, not only tappable
   li.innerHTML = `
     <button type="button">
-      <span class="today-note">${escapeHTML(e.note)}<small>${cat ? cat.label : ''}</small></span>
+      <span class="today-note">${escapeHTML(expenseTitle(e))}<small>${cat && ownNote(e) ? cat.label : ''}</small></span>
       <strong>${formatMoney(e.amount, e.currency)}${eurNote}</strong>
       <svg viewBox="0 0 24 24" class="icon today-chevron" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
     </button>
@@ -1488,7 +1566,7 @@ function todayRowEl(e) {
   const btn = li.querySelector('button');
   // The spoken label is set as an attribute value, never written into the markup:
   // escapeHTML does not escape quotes, so a note with a quote would break out of it.
-  const spoken = ['Edit ' + e.note, cat ? cat.label : '', formatMoney(e.amount, e.currency)];
+  const spoken = ['Edit ' + expenseTitle(e), cat && ownNote(e) ? cat.label : '', formatMoney(e.amount, e.currency)];
   if (e.currency !== mainCurrency()) spoken.push('about ' + mainMoney(mainValue(e)));
   btn.setAttribute('aria-label', spoken.filter(Boolean).join(', '));
   btn.addEventListener('click', () => openEditModal(e.id));
@@ -1503,7 +1581,7 @@ function renderCategoryView() {
   document.getElementById('category-title').textContent = cat.label;
   const frame = statsCurrentFrame();
   const inMonth = state.statsPeriod === 'month';
-  const list = expensesIn(frame).filter(e => e.category === cat.id).sort((a, b) => b.date.localeCompare(a.date));
+  const list = sortNewestFirst(expensesIn(frame).filter(e => e.category === cat.id));
   const spent = totalFor(list);
   // the personal category has its own budget and never the house one
   const facts = budgetFacts(cat.id);
@@ -1570,7 +1648,7 @@ function expenseRowEl(e) {
   li.innerHTML = `
     <div class="ex-pay"><svg viewBox="0 0 24 24" class="icon"><path d="${payIcon}"/></svg></div>
     <div class="ex-main">
-      <div class="ex-note">${escapeHTML(e.note)}</div>
+      <div class="ex-note">${escapeHTML(expenseTitle(e))}</div>
       <div class="ex-date">${formatDateShort(e.date)}</div>
     </div>
     <div class="ex-amount-wrap">
@@ -1620,7 +1698,7 @@ function buildSpendSummaryHTML(span) {
     return `
       <div class="summary-row">
         <div class="summary-row-top">
-          <span class="summary-row-label"><svg viewBox="0 0 24 24" class="icon"><path d="${cat.icon}"/></svg>${escapeHTML(cat.label)}</span>
+          <span class="summary-row-label"><span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span>${escapeHTML(cat.label)}</span>
           <span class="summary-row-amount">${displayAmount(spent)}</span>
         </div>
         <div class="summary-row-split">${split}</div>
@@ -1721,7 +1799,7 @@ function renderCategoryChips(containerId, selectedId) {
     chip.dataset.value = cat.id;
     chip.setAttribute('aria-pressed', cat.id === selectedId ? 'true' : 'false');
     // the same round mark as in the Expenses list, with the name always written under it
-    chip.innerHTML = `<span class="tile-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span><b>${escapeHTML(cat.label)}</b>`;
+    chip.innerHTML = `<span class="tile-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span><b${hasLongWord(cat.label) ? ' class="long"' : ''}>${escapeHTML(cat.label)}</b>`;
     chip.addEventListener('click', () => {
       wrap.querySelectorAll('.chip').forEach(c => { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); });
       chip.classList.add('active');
@@ -1737,9 +1815,26 @@ function getSelectedChip(containerId) {
 }
 
 let toastTimer = null;
-function showToast(msg, ms = 2500) {
+// `action` ({ label, run }) adds one button to the message, as Undo after a delete (Pluty v45).
+function showToast(msg, ms = 2500, action = null) {
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  el.textContent = '';
+  const text = document.createElement('span');
+  text.textContent = msg;
+  el.appendChild(text);
+  el.classList.toggle('has-action', !!action);
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => {
+      clearTimeout(toastTimer);
+      el.classList.add('hidden');
+      action.run();
+    }, { once: true });
+    el.appendChild(btn);
+  }
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
@@ -1772,9 +1867,25 @@ function renderDateNote() {
   const save = document.getElementById('quick-save');
   if (save) save.textContent = other ? `Save on ${date}` : 'Save expense';
 }
+// The note sits behind the arrow inside "What was it?" (her pick B, 18 Dec 2026): closed by
+// default so the sheet stays short, open in Edit when the expense has one.
+function setNoteOpen(prefix, open) {
+  const btn = document.getElementById(`${prefix}-note-toggle`);
+  const box = document.getElementById(`${prefix}-details`);
+  if (!btn || !box) return; // an older cached page has no note field
+  box.classList.toggle('hidden', !open);
+  btn.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', String(open));
+  btn.setAttribute('aria-label', open ? 'Hide the note' : box.value.trim() ? 'Show the note' : 'Add a note');
+}
+function noteValue(prefix) {
+  const box = document.getElementById(`${prefix}-details`);
+  return box ? box.value.trim() : '';
+}
 function openQuickAdd() {
   if (typeof cancelVoice === 'function') cancelVoice();
   document.getElementById('form-quick-add').reset();
+  setNoteOpen('quick', false);
   document.getElementById('quick-date').value = addSheetDate();
   renderDateNote();
   renderCategoryChips('quick-category-chips', null);
@@ -1787,7 +1898,13 @@ function openQuickAdd() {
 function closeQuickAdd() {
   if (typeof cancelVoice === 'function') cancelVoice();
   document.getElementById('modal-add').classList.add('hidden');
+  addClosedAt = sinceOpen();
 }
+// Save and the + button stand on the same spot: the second tap of a double tap on Save must
+// not open a new sheet (Pluty v45). A clock that only moves forward.
+let addClosedAt = -Infinity;
+const ADD_REOPEN_GAP = 700;
+function sinceOpen() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
 
 function openLoanModal() {
   const fromWrap = document.getElementById('loan-from-chips');
@@ -1819,7 +1936,11 @@ function openEditModal(id) {
   const e = DATA.expenses.find(x => x.id === id);
   if (!e) return;
   state.editingId = id;
-  document.getElementById('edit-note').value = e.note;
+  document.getElementById('edit-note').value = ownNote(e);
+  const details = expenseDetails(e);
+  const box = document.getElementById('edit-details');
+  if (box) box.value = details;
+  setNoteOpen('edit', !!details);
   document.getElementById('edit-amount').value = e.amount;
   document.getElementById('edit-date').value = e.date;
   renderCategoryChips('edit-category-chips', e.category);
@@ -2007,6 +2128,7 @@ function finishInit() {
   document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => { showView(btn.dataset.view); renderCurrentView(); }));
 
   document.getElementById('fab-add').addEventListener('click', () => {
+    if (sinceOpen() - addClosedAt < ADD_REOPEN_GAP) return;
     if (state.view === 'loans') openLoanModal();
     else openQuickAdd();
     // from inside a category, that category is already chosen
@@ -2035,6 +2157,15 @@ function finishInit() {
   document.getElementById('edit-amount').addEventListener('input', () => updateConversion('edit'));
   ['input', 'change'].forEach(type => document.getElementById('quick-date').addEventListener(type, renderDateNote));
   if (typeof setupVoice === 'function') setupVoice();
+  ['quick', 'edit'].forEach(prefix => {
+    const btn = document.getElementById(`${prefix}-note-toggle`);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      setNoteOpen(prefix, open);
+      if (open) document.getElementById(`${prefix}-details`).focus();
+    });
+  });
   document.getElementById('form-quick-add').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const note = document.getElementById('quick-note').value.trim();
@@ -2046,10 +2177,10 @@ function finishInit() {
     if (rateMissing(currency)) return;
     const paidBy = getActiveToggle('quick-paidby');
     if (!category) { showToast('Pick a category'); return; }
-    if (!note || isNaN(amount)) { showToast('Add what it was and the amount'); return; }
+    if (isNaN(amount)) { showToast('Type an amount first'); return; }
     if (!(amount > 0)) { showToast('Type an amount above 0'); return; }
     if (looksTooBig(amount, currency) && !confirm(`${formatMoney(amount, currency)}. Is this amount right?`)) return;
-    addExpense({ note, amount, currency, date, category, payment, paidBy });
+    addExpense({ note, details: noteValue('quick'), amount, currency, date, category, payment, paidBy });
     closeQuickAdd();
     renderCurrentView();
     showToast(`Saved to ${CATEGORIES.find(c => c.id === category).label}`);
@@ -2066,22 +2197,24 @@ function finishInit() {
     if (rateMissing(currency)) return;
     const paidBy = getActiveToggle('edit-paidby');
     if (!category) { showToast('Pick a category'); return; }
-    if (!note || isNaN(amount)) { showToast('Add what it was and the amount'); return; }
+    if (isNaN(amount)) { showToast('Type an amount first'); return; }
     if (!(amount > 0)) { showToast('Type an amount above 0'); return; }
     const before = DATA.expenses.find(x => x.id === state.editingId) || {};
     if ((before.amount !== amount || before.currency !== currency) && looksTooBig(amount, currency) && !confirm(`${formatMoney(amount, currency)}. Is this amount right?`)) return;
-    updateExpense(state.editingId, { note, amount, currency, date, category, payment, paidBy });
+    // an expense saved before batch C has no `details`: it gets one only when a note is written
+    const details = noteValue('edit');
+    updateExpense(state.editingId, { note: savedNote(note, category), noteAuto: note ? '' : savedNote(note, category), ...(details || typeof before.details === 'string' ? { details } : {}), amount, currency, date, category, payment, paidBy });
     closeEditModal();
     renderCurrentView();
     showToast('Updated');
   });
+  // No pop-up (Pluty v45): the expense goes at once and the message offers Undo for 5 seconds.
   document.getElementById('btn-delete-expense').addEventListener('click', () => {
-    if (confirm('Delete this expense?')) {
-      deleteExpense(state.editingId);
-      closeEditModal();
-      renderCurrentView();
-      showToast('Deleted');
-    }
+    const gone = deleteExpense(state.editingId);
+    if (!gone) return;
+    closeEditModal();
+    renderCurrentView();
+    showToast('Expense deleted', 5000, { label: 'Undo', run: () => { if (restoreExpense(gone)) renderCurrentView(); } });
   });
 
   // the letter on every tab; an older cached index.html has only #btn-settings, without the class

@@ -37,6 +37,8 @@ const WEEKDAY_NAMES_SEARCH = [
 function searchBlob(e) {
   const parts = [];
   parts.push(e.note);
+  // the longer note behind the arrow is found too (batch C)
+  if (typeof e.details === 'string') parts.push(e.details);
 
   // amounts, in the shapes a person actually types
   const amt = Number(e.amount) || 0;

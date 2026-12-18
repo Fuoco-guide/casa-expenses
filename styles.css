@@ -272,11 +272,16 @@ button { font-family: inherit; }
   min-width: 0;
 }
 .category-card:active { transform: scale(0.97); }
-.cat-mini { position: relative; width: 46px; height: 46px; flex: none; }
-.cat-mini svg.ring-s { display: block; }
-.cat-mini .g { position: absolute; inset: 0; display: grid; place-items: center; }
 .cat-art { width: 22px; height: 22px; display: block; }
-.cat-art.line { fill: none; stroke: currentColor; stroke-width: 1.6; }
+/* Home: the category's colour as a full round mark with its solid white icon (Pluty v44, batch C) */
+.cat-mini { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #FFFFFF; }
+.cat-mini .cat-art { width: 24px; height: 24px; }
+/* the budget of a category is a thin line under its name, only where there is a budget */
+.cat-bar { display: block; height: 4px; width: 96px; max-width: 100%; margin-top: 6px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.cat-bar i { display: block; height: 100%; border-radius: 2px; }
+.cat-bar.over i { background: var(--over-budget, #FF6B5E); }
+/* a tile with no budget keeps the room of the line, so the amounts of one row stand at one height */
+.cat-bar.none { visibility: hidden; }
 .cat-text { min-width: 0; }
 .cat-amount { display: block; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
 .cat-amount.long { font-size: 14px; }
@@ -739,7 +744,7 @@ table.analysis-grid td.cell {
   font-weight: 600;
   font-size: 15px;
 }
-.summary-row-label .icon { width: 18px; height: 18px; stroke: var(--ink); flex-shrink: 0; }
+.summary-row-label .set-mark { flex: none; }
 .summary-row-amount {
   font-family: var(--font);
   font-weight: 600;
@@ -1333,7 +1338,7 @@ input[type="text"], input[type="number"], input[type="date"], .toggle-group { bo
 .set-swatch.active { border-color: #FFFFFF; box-shadow: 0 0 0 2px var(--sheet) inset; }
 .set-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
 .set-icon { aspect-ratio: 1; min-height: 40px; border-radius: 12px; border: 1px solid var(--card-edge); background: var(--card); color: var(--ink); display: grid; place-items: center; padding: 0; cursor: pointer; }
-.set-icon .icon { width: 20px; height: 20px; }
+.set-icon .cat-art { width: 22px; height: 22px; }
 .set-icon.active { border: 2px solid #FFFFFF; }
 .set-icon { min-height: 44px; }
 .set-inuse { font-size: 12px; color: var(--ink-soft); flex: none; }
@@ -1540,3 +1545,103 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .date-note { margin: 0 2px 12px; line-height: 1.3; font-size: 13.5px; font-weight: 600; color: #FFC861; text-align: center; }
 /* Expenses: with the bar inside the dates sheet the total sits as close to the pill as in Pluty v43 */
 .exp-hero { padding-top: 40px; }
+
+/* ---- batch C (Pluty v44 and v45, 18 December 2026) ---- */
+.category-card .cat-name.long { font-size: 12px; overflow-wrap: normal; hyphens: manual; -webkit-hyphens: manual; }
+.cat-text { overflow: hidden; }
+/* Undo after a delete: the one message with a button, so it takes taps and the button is a full 44 high */
+.toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; }
+.toast.has-action.hidden { display: none; }
+.toast-action { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.icon-credit { text-align: center; margin-top: 4px; }
+/* Home tiles on a phone 320 wide: a smaller round mark, so the figure keeps its sign */
+/* Home tiles on a phone 350 wide or less: the mark goes above the text, so "Transportation" and
+   "648,00 €" each get the full width of the tile and nothing breaks or loses its cents (Uma, batch C) */
+@media (max-width: 350px) {
+  .category-card { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+  .category-card .cat-mini { width: 34px; height: 34px; }
+  .category-card .cat-mini .cat-art { width: 18px; height: 18px; }
+  .cat-text { width: 100%; }
+  .category-card .cat-name, .category-card .cat-name.long { overflow-wrap: normal; hyphens: manual; -webkit-hyphens: manual; }
+  /* Add and Stats tiles: a long word stays whole at 12 px, with a little less padding */
+  .tile { padding-left: 2px; padding-right: 2px; }
+  .tile b.long, .stats-tile b.long { font-size: 12px; letter-spacing: -0.02em; overflow-wrap: normal; }
+}
+/* The note behind the arrow inside "What was it?" (her pick B, batch C). The arrow is a full
+   44 point button inside the field; the field keeps room for it so text never runs under it. */
+.note-field { position: relative; }
+.note-field input[type="text"] { padding-right: 56px; }
+.note-toggle { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--ink); cursor: pointer; }
+.note-toggle::before { content: ''; position: absolute; inset: 6px; border-radius: 9px; background: rgba(255, 255, 255, 0.10); }
+.note-toggle .icon { position: relative; width: 20px; height: 20px; stroke-width: 2.4; transition: transform 0.15s; }
+.note-toggle.open .icon { transform: rotate(180deg); }
+.note-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .note-toggle .icon { transition: none; } }
+.note-details { display: block; width: 100%; min-height: 88px; font-family: var(--font); font-size: 16px; line-height: 1.4; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, 0.34); border-radius: 12px; background: var(--white); color: var(--ink); resize: vertical; }
+.note-details:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.note-details.hidden { display: none; }
+/* the note under the expense in the list: one quiet line */
+.exp-main .exp-details { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-soft); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Stats (Pluty v44 and v45, batch C) */
+/* a bar that towers over the rest is cut near its top: the gap shows the page behind it */
+.stats-chart i.cut { -webkit-mask-image: linear-gradient(to bottom, #000 0 10px, transparent 10px 15px, #000 15px); mask-image: linear-gradient(to bottom, #000 0 10px, transparent 10px 15px, #000 15px); }
+/* Stats, Month: the month as one climbing line with the month before behind it (v44).
+   A finger moves sideways along it, up and down still scrolls the page. */
+.stats-line { margin-top: 12px; padding: 16px; border-radius: 22px; background: var(--card); border: 1px solid var(--card-edge); }
+.sl-cap { font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+.sl-sum { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.sl-day { font-size: 14px; color: var(--ink-soft); }
+.sl-cmp { font-size: 14px; margin-top: 2px; }
+.sl-cmp .icon { display: inline-block; vertical-align: -3px; width: 16px; height: 16px; stroke-width: 2.6; }
+.sl-plot { margin-top: 14px; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: 6px; }
+.sl-plot:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 8px; }
+.sl-plot svg { display: block; width: 100%; overflow: visible; }
+.sl-grid { stroke: rgba(255, 255, 255, 0.08); }
+.sl-now { fill: none; stroke: #FFFFFF; stroke-width: 2.6; stroke-linecap: round; }
+.sl-before { fill: none; stroke: rgba(255, 255, 255, 0.45); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; }
+.sl-break { fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; }
+.sl-break.before { stroke: rgba(255, 255, 255, 0.45); }
+.sl-guide { stroke: rgba(255, 255, 255, 0.5); stroke-width: 1; opacity: 0; }
+.sl-guide.on { opacity: 1; }
+.sl-dot { fill: #FFFFFF; stroke: #0B2140; stroke-width: 2.5; }
+.sl-dot.today { fill: var(--today); }
+.stats-line .stats-axis.placed { margin: 4px 0 0; padding: 0; }
+.sl-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 13px; color: var(--ink-soft); }
+.sl-legend i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; border-radius: 2px; background: #FFFFFF; vertical-align: middle; }
+.sl-legend i.before { height: 0; border-top: 2px dotted rgba(255, 255, 255, 0.6); background: none; border-radius: 0; }
+.sl-note { margin-top: 8px; font-size: 12px; color: var(--ink-soft); }
+/* Stats, Month (v45): one sentence at the top with the category that moved most against last month */
+/* a dark fill of its own: it sits on the lightest blue, where white text needs it to read in the sun (Uma) */
+.stats-headline { display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; padding: 12px 16px; border-radius: var(--radius); background: rgba(7, 22, 43, 0.72); border: 1px solid var(--card-edge); font-size: 14px; line-height: 1.35; color: var(--ink); }
+.stats-headline b { font-weight: 700; }
+.stats-headline-mark { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #FFFFFF; flex: none; }
+.stats-headline-mark svg { width: 14px; height: 14px; display: block; }
+
+/* Stats, Month (v45, option A): where the month is heading closes the line card, under the legend */
+.sl-pace { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--card-edge); font-size: 14px; line-height: 1.35; }
+.sl-pace b { display: block; font-weight: 600; text-wrap: pretty; }
+.sl-pace span { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-soft); }
+/* the currencies it was paid in close the page */
+.stats-paid { margin: 24px 0 0; font-size: 13px; color: var(--ink-soft); text-align: center; text-wrap: balance; }
+/* Stats tiles and the Compared list: whole words, a little smaller where the room is short */
+.stats-tile b.long { font-size: 12px; overflow-wrap: normal; }
+.stats-cmp li > b { hyphens: manual; -webkit-hyphens: manual; overflow-wrap: break-word; }
+@media (max-width: 350px) {
+  .stats-cmp .exp-mark { width: 34px; height: 34px; margin-right: 8px; }
+  .stats-cmp .exp-mark svg { width: 17px; height: 17px; }
+  .stats-cmp li > b { font-size: 14px; padding-right: 6px; }
+  .stats-amount, .stats-word { font-size: 13px; }
+}
+/* the name column is never narrower than its longest word ("Restaurantes" at 320, Uma round 2).
+   On a narrow phone the arrow gives its room: "more" and "less" already say the direction */
+.stats-cmp { grid-template-columns: auto minmax(min-content, 1fr) auto auto auto; }
+.stats-cmp li > b { overflow-wrap: normal; }
+@media (max-width: 350px) {
+  .stats-cmp .stats-arrow { width: 0; margin: 0; overflow: hidden; }
+}
+.stats-year { margin-top: 16px; }
+/* Stats, the two people cards on a phone 350 wide or less: a smaller letter, so "2094,00 €" stays inside (Uma, batch C) */
+@media (max-width: 350px) {
+  .stats-person { gap: 8px; padding: 10px; }
+  .stats-avatar { width: 34px; height: 34px; font-size: 16px; }
+}

@@ -15,25 +15,57 @@
 const CATEGORY_TONES = ['#3B6BFF', '#12A37F', '#E08A1A', '#E0527F', '#8B6BF0', '#16A0CC', '#C4763A', '#4FB06D', '#B565D9', '#7A8CA5'];
 // spoken names, in the same order, for people who use a screen reader
 const CATEGORY_TONE_NAMES = ['Blue', 'Green', 'Orange', 'Pink', 'Violet', 'Cyan', 'Brown', 'Light green', 'Purple', 'Grey'];
-// Line icons for a category made in Settings. Only the key is stored and shared, never a drawing.
+// Solid icons for a category made in Settings: Font Awesome Free 6 solid (from Pluty v45, batch C),
+// the same family as the built in pictures in app.js. Only the key is stored and shared, never a
+// drawing, and the keys are the ones of v41, so an older phone keeps every icon the other one picks.
+/*! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc. */
 const CUSTOM_ICONS = {
-  star: 'M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z',
-  home: 'M3 11l9-7 9 7M5 10v9h14v-9M9 19v-5h6v5',
-  bed: 'M3 18v-7h18v7M3 14h18M6 11V8h5v3',
-  plane: 'M3 13l18-7-7 18-3-8-8-3z',
-  car: 'M4 16l1.2-4.8A2 2 0 017.1 9.7h9.8a2 2 0 011.9 1.5L20 16M3 16h18v3H3z',
-  basket: 'M4 9h16l-1.6 9.4a2 2 0 01-2 1.6H7.6a2 2 0 01-2-1.6L4 9zM8 9V7a4 4 0 018 0v2',
-  cup: 'M5 8h11v5a5 5 0 01-10 0V8zM16 9h2a2 2 0 010 4h-2M4 20h13',
-  gift: 'M4 10h16v10H4zM12 10v10M3 7h18v3H3zM12 7c-1-3-5-3-5 0M12 7c1-3 5-3 5 0',
-  health: 'M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z',
-  screen: 'M4 5h16v11H4zM9 20h6M12 16v4',
-  shirt: 'M8 4l4 2 4-2 4 4-3 3v9H7v-9L4 8l4-4z',
-  paw: 'M12 20c-3 0-5-1.5-5-3.5S9.5 12 12 12s5 2.5 5 4.5S15 20 12 20zM6.5 10.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM10 7a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM14 7a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17.5 10.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
-  book: 'M5 4h13v16H5zM9 4v16M12 8h3M12 11h3',
-  weights: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',
-  phone: 'M7 3h10v18H7zM11 18h2',
-  music: 'M9 18V5l11-2v13M9 18a3 3 0 11-3-3 3 3 0 013 3zM20 16a3 3 0 11-3-3 3 3 0 013 3z',
+  star: 'M316.9 18C311.6 7 300.4 0 288.1 0s-23.4 7-28.8 18L195 150.3 51.4 171.5c-12 1.8-22 10.2-25.7 21.7s-.7 24.2 7.9 32.7L137.8 329 113.2 474.7c-2 12 3 24.2 12.9 31.3s23 8 33.8 2.3l128.3-68.5 128.3 68.5c10.8 5.7 23.9 4.9 33.8-2.3s14.9-19.3 12.9-31.3L438.5 329 542.7 225.9c8.6-8.5 11.7-21.2 7.9-32.7s-13.7-19.9-25.7-21.7L381.2 150.3 316.9 18z',
+  home: 'M543.8 287.6c17 0 32-14 32-32.1c1-9-3-17-11-24L512 185l0-121c0-17.7-14.3-32-32-32l-32 0c-17.7 0-32 14.3-32 32l0 36.7L309.5 7c-6-5-14-7-21-7s-15 1-22 8L10 231.5c-7 7-10 15-10 24c0 18 14 32.1 32 32.1l32 0 0 69.7c-.1 .9-.1 1.8-.1 2.8l0 112c0 22.1 17.9 40 40 40l16 0c1.2 0 2.4-.1 3.6-.2c1.5 .1 3 .2 4.5 .2l31.9 0 24 0c22.1 0 40-17.9 40-40l0-24 0-64c0-17.7 14.3-32 32-32l64 0c17.7 0 32 14.3 32 32l0 64 0 24c0 22.1 17.9 40 40 40l24 0 32.5 0c1.4 0 2.8 0 4.2-.1c1.1 .1 2.2 .1 3.3 .1l16 0c22.1 0 40-17.9 40-40l0-16.2c.3-2.6 .5-5.3 .5-8.1l-.7-160.2 32 0z',
+  bed: 'M32 32c17.7 0 32 14.3 32 32l0 256 224 0 0-160c0-17.7 14.3-32 32-32l224 0c53 0 96 43 96 96l0 224c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-32-224 0-32 0L64 416l0 32c0 17.7-14.3 32-32 32s-32-14.3-32-32L0 64C0 46.3 14.3 32 32 32zm144 96a80 80 0 1 1 0 160 80 80 0 1 1 0-160z',
+  plane: 'M482.3 192c34.2 0 93.7 29 93.7 64c0 36-59.5 64-93.7 64l-116.6 0L265.2 495.9c-5.7 10-16.3 16.1-27.8 16.1l-56.2 0c-10.6 0-18.3-10.2-15.4-20.4l49-171.6L112 320 68.8 377.6c-3 4-7.8 6.4-12.8 6.4l-42 0c-7.8 0-14-6.3-14-14c0-1.3 .2-2.6 .5-3.9L32 256 .5 145.9c-.4-1.3-.5-2.6-.5-3.9c0-7.8 6.3-14 14-14l42 0c5 0 9.8 2.4 12.8 6.4L112 192l102.9 0-49-171.6C162.9 10.2 170.6 0 181.2 0l56.2 0c11.5 0 22.1 6.2 27.8 16.1L365.7 192l116.6 0z',
+  car: 'M135.2 117.4L109.1 192l293.8 0-26.1-74.6C372.3 104.6 360.2 96 346.6 96L165.4 96c-13.6 0-25.7 8.6-30.2 21.4zM39.6 196.8L74.8 96.3C88.3 57.8 124.6 32 165.4 32l181.2 0c40.8 0 77.1 25.8 90.6 64.3l35.2 100.5c23.2 9.6 39.6 32.5 39.6 59.2l0 144 0 48c0 17.7-14.3 32-32 32l-32 0c-17.7 0-32-14.3-32-32l0-48L96 400l0 48c0 17.7-14.3 32-32 32l-32 0c-17.7 0-32-14.3-32-32l0-48L0 256c0-26.7 16.4-49.6 39.6-59.2zM128 288a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zm288 32a32 32 0 1 0 0-64 32 32 0 1 0 0 64z',
+  basket: 'M253.3 35.1c6.1-11.8 1.5-26.3-10.2-32.4s-26.3-1.5-32.4 10.2L117.6 192 32 192c-17.7 0-32 14.3-32 32s14.3 32 32 32L83.9 463.5C91 492 116.6 512 146 512L430 512c29.4 0 55-20 62.1-48.5L544 256c17.7 0 32-14.3 32-32s-14.3-32-32-32l-85.6 0L365.3 12.9C359.2 1.2 344.7-3.4 332.9 2.7s-16.3 20.6-10.2 32.4L404.3 192l-232.6 0L253.3 35.1zM192 304l0 96c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-96c0-8.8 7.2-16 16-16s16 7.2 16 16zm96-16c8.8 0 16 7.2 16 16l0 96c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-96c0-8.8 7.2-16 16-16zm128 16l0 96c0 8.8-7.2 16-16 16s-16-7.2-16-16l0-96c0-8.8 7.2-16 16-16s16 7.2 16 16z',
+  cup: 'M88 0C74.7 0 64 10.7 64 24c0 38.9 23.4 59.4 39.1 73.1l1.1 1C120.5 112.3 128 119.9 128 136c0 13.3 10.7 24 24 24s24-10.7 24-24c0-38.9-23.4-59.4-39.1-73.1l-1.1-1C119.5 47.7 112 40.1 112 24c0-13.3-10.7-24-24-24zM32 192c-17.7 0-32 14.3-32 32L0 416c0 53 43 96 96 96l192 0c53 0 96-43 96-96l16 0c61.9 0 112-50.1 112-112s-50.1-112-112-112l-48 0L32 192zm352 64l16 0c26.5 0 48 21.5 48 48s-21.5 48-48 48l-16 0 0-96zM224 24c0-13.3-10.7-24-24-24s-24 10.7-24 24c0 38.9 23.4 59.4 39.1 73.1l1.1 1C232.5 112.3 240 119.9 240 136c0 13.3 10.7 24 24 24s24-10.7 24-24c0-38.9-23.4-59.4-39.1-73.1l-1.1-1C231.5 47.7 224 40.1 224 24z',
+  gift: 'M190.5 68.8L225.3 128l-1.3 0-72 0c-22.1 0-40-17.9-40-40s17.9-40 40-40l2.2 0c14.9 0 28.8 7.9 36.3 20.8zM64 88c0 14.4 3.5 28 9.6 40L32 128c-17.7 0-32 14.3-32 32l0 64c0 17.7 14.3 32 32 32l448 0c17.7 0 32-14.3 32-32l0-64c0-17.7-14.3-32-32-32l-41.6 0c6.1-12 9.6-25.6 9.6-40c0-48.6-39.4-88-88-88l-2.2 0c-31.9 0-61.5 16.9-77.7 44.4L256 85.5l-24.1-41C215.7 16.9 186.1 0 154.2 0L152 0C103.4 0 64 39.4 64 88zm336 0c0 22.1-17.9 40-40 40l-72 0-1.3 0 34.8-59.2C329.1 55.9 342.9 48 357.8 48l2.2 0c22.1 0 40 17.9 40 40zM32 288l0 176c0 26.5 21.5 48 48 48l144 0 0-224L32 288zM288 512l144 0c26.5 0 48-21.5 48-48l0-176-192 0 0 224z',
+  health: 'M47.6 300.4L228.3 469.1c7.5 7 17.4 10.9 27.7 10.9s20.2-3.9 27.7-10.9L464.4 300.4c30.4-28.3 47.6-68 47.6-109.5v-5.8c0-69.9-50.5-129.5-119.4-141C347 36.5 300.6 51.4 268 84L256 96 244 84c-32.6-32.6-79-47.5-124.6-39.9C50.5 55.6 0 115.2 0 185.1v5.8c0 41.5 17.2 81.2 47.6 109.5z',
+  screen: 'M64 64l0 288 512 0 0-288L64 64zM0 64C0 28.7 28.7 0 64 0L576 0c35.3 0 64 28.7 64 64l0 288c0 35.3-28.7 64-64 64L64 416c-35.3 0-64-28.7-64-64L0 64zM128 448l384 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-384 0c-17.7 0-32-14.3-32-32s14.3-32 32-32z',
+  shirt: 'M211.8 0c7.8 0 14.3 5.7 16.7 13.2C240.8 51.9 277.1 80 320 80s79.2-28.1 91.5-66.8C413.9 5.7 420.4 0 428.2 0l12.6 0c22.5 0 44.2 7.9 61.5 22.3L628.5 127.4c6.6 5.5 10.7 13.5 11.4 22.1s-2.1 17.1-7.8 23.6l-56 64c-11.4 13.1-31.2 14.6-44.6 3.5L480 197.7 480 448c0 35.3-28.7 64-64 64l-192 0c-35.3 0-64-28.7-64-64l0-250.3-51.5 42.9c-13.3 11.1-33.1 9.6-44.6-3.5l-56-64c-5.7-6.5-8.5-15-7.8-23.6s4.8-16.6 11.4-22.1L137.7 22.3C155 7.9 176.7 0 199.2 0l12.6 0z',
+  paw: 'M226.5 92.9c14.3 42.9-.3 86.2-32.6 96.8s-70.1-15.6-84.4-58.5s.3-86.2 32.6-96.8s70.1 15.6 84.4 58.5zM100.4 198.6c18.9 32.4 14.3 70.1-10.2 84.1s-59.7-.9-78.5-33.3S-2.7 179.3 21.8 165.3s59.7 .9 78.5 33.3zM69.2 401.2C121.6 259.9 214.7 224 256 224s134.4 35.9 186.8 177.2c3.6 9.7 5.2 20.1 5.2 30.5l0 1.6c0 25.8-20.9 46.7-46.7 46.7c-11.5 0-22.9-1.4-34-4.2l-88-22c-15.3-3.8-31.3-3.8-46.6 0l-88 22c-11.1 2.8-22.5 4.2-34 4.2C84.9 480 64 459.1 64 433.3l0-1.6c0-10.4 1.6-20.8 5.2-30.5zM421.8 282.7c-24.5-14-29.1-51.7-10.2-84.1s54-47.3 78.5-33.3s29.1 51.7 10.2 84.1s-54 47.3-78.5 33.3zM310.1 189.7c-32.3-10.6-46.9-53.9-32.6-96.8s52.1-69.1 84.4-58.5s46.9 53.9 32.6 96.8s-52.1 69.1-84.4 58.5z',
+  book: 'M96 0C43 0 0 43 0 96L0 416c0 53 43 96 96 96l288 0 32 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l0-64c17.7 0 32-14.3 32-32l0-320c0-17.7-14.3-32-32-32L384 0 96 0zm0 384l256 0 0 64L96 448c-17.7 0-32-14.3-32-32s14.3-32 32-32zm32-240c0-8.8 7.2-16 16-16l192 0c8.8 0 16 7.2 16 16s-7.2 16-16 16l-192 0c-8.8 0-16-7.2-16-16zm16 48l192 0c8.8 0 16 7.2 16 16s-7.2 16-16 16l-192 0c-8.8 0-16-7.2-16-16s7.2-16 16-16z',
+  weights: 'M96 64c0-17.7 14.3-32 32-32l32 0c17.7 0 32 14.3 32 32l0 160 0 64 0 160c0 17.7-14.3 32-32 32l-32 0c-17.7 0-32-14.3-32-32l0-64-32 0c-17.7 0-32-14.3-32-32l0-64c-17.7 0-32-14.3-32-32s14.3-32 32-32l0-64c0-17.7 14.3-32 32-32l32 0 0-64zm448 0l0 64 32 0c17.7 0 32 14.3 32 32l0 64c17.7 0 32 14.3 32 32s-14.3 32-32 32l0 64c0 17.7-14.3 32-32 32l-32 0 0 64c0 17.7-14.3 32-32 32l-32 0c-17.7 0-32-14.3-32-32l0-160 0-64 0-160c0-17.7 14.3-32 32-32l32 0c17.7 0 32 14.3 32 32zM416 224l0 64-192 0 0-64 192 0z',
+  phone: 'M16 64C16 28.7 44.7 0 80 0L304 0c35.3 0 64 28.7 64 64l0 384c0 35.3-28.7 64-64 64L80 512c-35.3 0-64-28.7-64-64L16 64zM224 448a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zM304 64L80 64l0 320 224 0 0-320z',
+  music: 'M499.1 6.3c8.1 6 12.9 15.6 12.9 25.7l0 72 0 264c0 44.2-43 80-96 80s-96-35.8-96-80s43-80 96-80c11.2 0 22 1.6 32 4.6L448 147 192 223.8 192 432c0 44.2-43 80-96 80s-96-35.8-96-80s43-80 96-80c11.2 0 22 1.6 32 4.6L128 200l0-72c0-14.1 9.3-26.6 22.8-30.7l320-96c9.7-2.9 20.2-1.1 28.3 5z',
 };
+// the box each of them is drawn in
+const CUSTOM_ICON_BOXES = {
+  star: '0 0 576 512',
+  home: '0 0 576 512',
+  bed: '0 0 640 512',
+  plane: '0 0 576 512',
+  car: '0 0 512 512',
+  basket: '0 0 576 512',
+  cup: '0 0 512 512',
+  gift: '0 0 512 512',
+  health: '0 0 512 512',
+  screen: '0 0 640 512',
+  shirt: '0 0 640 512',
+  paw: '0 0 512 512',
+  book: '0 0 448 512',
+  weights: '0 0 640 512',
+  phone: '0 0 384 512',
+  music: '0 0 512 512',
+};
+// What a screen reader says for each icon: what it shows, not its key.
+const CUSTOM_ICON_NAMES = {
+  star: 'Star', home: 'House', bed: 'Bed', plane: 'Plane', car: 'Car', basket: 'Shopping basket', cup: 'Cup', gift: 'Gift',
+  health: 'Heart', screen: 'Screen', shirt: 'Shirt', paw: 'Paw', book: 'Book', weights: 'Dumbbell', phone: 'Phone', music: 'Music',
+};
+// One own category icon as a picture, in its own box.
+function customIconSVG(key) {
+  const k = Object.prototype.hasOwnProperty.call(CUSTOM_ICONS, key) ? key : 'star';
+  return `<svg viewBox="${CUSTOM_ICON_BOXES[k]}" class="cat-art" fill="currentColor" aria-hidden="true"><path d="${CUSTOM_ICONS[k]}"/></svg>`;
+}
 
 // Whatever arrives, from this phone or from the other one, is cut down to what the app
 // can safely use: known shapes, plain ids, short names, a colour that is a colour.
@@ -287,7 +319,7 @@ function buildExpensesCsv(list = DATA.expenses) {
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const num = (n) => (Number(n) || 0).toFixed(2).replace('.', ',');
-  const rows = [['Date', 'What', 'Category', 'Amount', 'Currency', `Value in ${mainCurrency()}`, 'Paid with', 'Paid by']];
+  const rows = [['Date', 'What', 'Category', 'Amount', 'Currency', `Value in ${mainCurrency()}`, 'Paid with', 'Paid by', 'Note']];
   list
     .filter(e => isSharedCategory(e.category) && CATEGORIES.some(c => c.id === e.category))
     .slice()
@@ -295,7 +327,7 @@ function buildExpensesCsv(list = DATA.expenses) {
     .forEach(e => {
       const cat = CATEGORIES.find(c => c.id === e.category);
       const person = PEOPLE.find(p => p.id === (e.paidBy || PEOPLE[0].id));
-      rows.push([e.date, e.note, cat.label, num(e.amount), e.currency, num(mainValue(e)), e.payment === 'cash' ? 'Cash' : 'Card', person ? person.label : '']);
+      rows.push([e.date, e.note, cat.label, num(e.amount), e.currency, num(mainValue(e)), e.payment === 'cash' ? 'Cash' : 'Card', person ? person.label : '', typeof e.details === 'string' ? e.details : '']);
     });
   return rows.map(r => r.map(cell).join(';')).join('\r\n');
 }
@@ -412,7 +444,7 @@ function renderSettings() {
   const used = budget > 0 ? Math.round((spent / budget) * 100) : 0;
   // the same test as Home: a cent over is over, also when the percent still rounds to 100
   const over = budget > 0 && spent > budget;
-  const marks = CATEGORIES.map(cat => `<span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span>`).join('');
+  const marks = CATEGORIES.map(cat => `<span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span>`).join('');
   const travel = travelCurrencies();
   const canAddCategory = CATEGORIES.length < MAX_CATEGORIES;
 
@@ -470,6 +502,7 @@ function renderSettings() {
       <button type="button" class="set-btn quiet" id="set-problem"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/></svg>Report a problem</button>
     </div>
     <p class="set-note rate-credit"><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></p>
+    <p class="set-note rate-credit icon-credit"><a href="https://fontawesome.com/license/free" target="_blank" rel="noopener">Icons by Font Awesome, CC BY 4.0</a></p>
   `;
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
   document.getElementById('set-marks').setAttribute('aria-label', CATEGORIES.map(c => c.label).join(', '));
@@ -636,7 +669,7 @@ function openCategoriesSheet() {
   const row = (cat) => {
     const locked = cat.id === 'debora';
     const note = categoryKindNote(cat);
-    return `<button type="button" class="set-row" ${locked ? 'disabled' : `data-id="${cat.id}"`}><span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span><span class="grow"><b>${escapeHTML(cat.label)}</b>${note ? `<small>${note}</small>` : ''}</span>${locked ? '' : chevron}</button>`;
+    return `<button type="button" class="set-row" ${locked ? 'disabled' : `data-id="${cat.id}"`}><span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span><span class="grow"><b>${escapeHTML(cat.label)}</b>${note ? `<small>${note}</small>` : ''}</span>${locked ? '' : chevron}</button>`;
   };
   const body = openSetSheet('Categories', `
     <div class="set-list">${CATEGORIES.map(row).join('')}</div>
@@ -692,7 +725,7 @@ function openCategoryEditor(id) {
       <div class="set-swatches" id="cat-tones" role="group" aria-label="Colour">${CATEGORY_TONES.map((t, i) => `<button type="button" class="set-swatch" data-tone="${t}" aria-label="${CATEGORY_TONE_NAMES[i]}" style="background:${t}"></button>`).join('')}</div>
     </div>
     ${made ? `<div class="field-label">Icon
-      <div class="set-icons" id="cat-icons" role="group" aria-label="Icon">${Object.keys(CUSTOM_ICONS).map(k => `<button type="button" class="set-icon" data-icon="${k}" aria-label="${k}"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="${CUSTOM_ICONS[k]}"/></svg></button>`).join('')}</div>
+      <div class="set-icons" id="cat-icons" role="group" aria-label="Icon">${Object.keys(CUSTOM_ICONS).map(k => `<button type="button" class="set-icon" data-icon="${k}" aria-label="${CUSTOM_ICON_NAMES[k] || k}">${customIconSVG(k)}</button>`).join('')}</div>
     </div>` : ''}
     ${kindPicker}
     <button type="button" class="btn-primary btn-wide" id="cat-save">${current ? 'Save' : 'Add category'}</button>
