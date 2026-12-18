@@ -104,12 +104,32 @@ const PAY_ICONS = {
   cash: 'M3 8h18v8H3zM12 10a2 2 0 100 4 2 2 0 000-4z',
 };
 
+// Every category has a kind (batch B, 18 December 2026):
+//   house  shared between the phones and counted in every house figure
+//   apart  shared between the phones, never counted in a house figure (Victor's own spending)
+//   mine   on this phone only and never sent, like the personal category. An id that starts
+//          with "own_" is one, and the personal category "debora" is one
+// Shared means synced: an Apart category travels to Firestore like a house one.
+const OWN_PREFIX = 'own_';
 function isSharedCategory(catId) {
-  return catId !== 'debora';
+  return catId !== 'debora' && !(typeof catId === 'string' && catId.startsWith(OWN_PREFIX));
+}
+// The ids of the Apart categories, rebuilt by applySettings() from DATA.apart.
+let APART_IDS = new Set();
+function isApartCategory(catId) {
+  return isSharedCategory(catId) && APART_IDS.has(catId);
+}
+// Counted in the house total, the house budget, Who paid, Stats and the Expenses list.
+function isHouseCategory(catId) {
+  return isSharedCategory(catId) && !APART_IDS.has(catId);
+}
+function categoryKind(catId) {
+  return !isSharedCategory(catId) ? 'mine' : APART_IDS.has(catId) ? 'apart' : 'house';
 }
 // The personal category belongs to one phone. Every other person's phone leaves it out.
+// A category made as Only mine exists only on the phone that made it, so it needs no filter.
 function categoriesForIdentity(identity) {
-  return identity && identity !== 'debora' ? ALL_CATEGORIES.filter(c => isSharedCategory(c.id)) : ALL_CATEGORIES;
+  return identity && identity !== 'debora' ? ALL_CATEGORIES.filter(c => c.id !== 'debora') : ALL_CATEGORIES;
 }
 
 let ALL_CATEGORIES = DEFAULT_CATEGORIES.slice();
@@ -145,6 +165,11 @@ function loadData() {
       lastBackupAt: parsed.lastBackupAt || null,
       settingsSentAt: parsed.settingsSentAt || null,
       settings: parsed.settings || null,
+      // which shared categories are Apart, and when that was last changed (batch B)
+      apart: parsed.apart || null,
+      apartSentAt: parsed.apartSentAt || null,
+      // the categories made as Only mine on this phone. They are never sent anywhere
+      ownCategories: Array.isArray(parsed.ownCategories) ? parsed.ownCategories : [],
       rates: parsed.rates || null,
       ratesBase: parsed.ratesBase || null,
       allRates: shapeAllRates(parsed.allRates),
@@ -690,13 +715,13 @@ function receiveSharedBudgets(flat, flatBase, monthsJson, mirrorJson) {
   return send;
 }
 function overallBudget(month = currentMonthKey()) {
-  // house budget only: the personal Debora category never counts in the overall wheel
-  return CATEGORIES.filter(c => isSharedCategory(c.id)).reduce((sum, c) => sum + budgetFor(c.id, month), 0);
+  // house budget only: a personal, Only mine or Apart category never counts in the overall wheel
+  return CATEGORIES.filter(c => isHouseCategory(c.id)).reduce((sum, c) => sum + budgetFor(c.id, month), 0);
 }
 // What counts against the overall budget: only the spending in categories that have a
 // budget. A category without one has no limit to break (Pluty's rule A, 27 October 2026).
 function budgetedSpent(monthKey) {
-  const withBudget = CATEGORIES.filter(c => isSharedCategory(c.id) && budgetFor(c.id, monthKey) > 0).map(c => c.id);
+  const withBudget = CATEGORIES.filter(c => isHouseCategory(c.id) && budgetFor(c.id, monthKey) > 0).map(c => c.id);
   return totalFor(expensesForMonth(monthKey).filter(e => withBudget.includes(e.category)));
 }
 // The budget figures of the month on screen, for the house or for one category. Null when
@@ -708,10 +733,10 @@ function budgetFacts(catId = null) {
   if (!(budget > 0)) return null;
   const used = catId ? totalFor(expensesForCategoryMonth(catId, month)) : budgetedSpent(month);
   // a budget on only some categories names the budget, so the figure never reads as a sum of the total
-  const partial = !catId && Math.abs(used - totalFor(expensesForMonth(month).filter(e => isSharedCategory(e.category)))) > 0.005;
+  const partial = !catId && Math.abs(used - totalFor(expensesForMonth(month).filter(e => isHouseCategory(e.category)))) > 0.005;
   const over = used > budget;
   // a finished month nobody used has no result to show: only its budget (v43)
-  const unused = month < currentMonthKey() && !(catId ? expensesForCategoryMonth(catId, month) : expensesForMonth(month).filter(e => isSharedCategory(e.category))).length;
+  const unused = month < currentMonthKey() && !(catId ? expensesForCategoryMonth(catId, month) : expensesForMonth(month).filter(e => isHouseCategory(e.category))).length;
   let label;
   if (unused) label = 'Budget';
   // a day or a week of this month shows the month's result
@@ -723,9 +748,9 @@ function budgetFacts(catId = null) {
   else label = partial ? 'Budget left' : 'Left';
   return { budget, used, left: budget - used, over, partial, label, unused };
 }
-// House spending only: the personal category never counts in a house total.
+// House spending only: a personal, Only mine or Apart category never counts in a house total.
 function sharedExpensesOn(iso) {
-  return DATA.expenses.filter(e => e.date === iso && isSharedCategory(e.category));
+  return DATA.expenses.filter(e => e.date === iso && isHouseCategory(e.category));
 }
 // Which day opens the week on this phone: 1 is Monday, 7 is Sunday. Read from the
 // phone's language and region where the browser offers it, Monday otherwise.
@@ -764,7 +789,7 @@ function monthPace(monthKey, spent) {
   // expense on the 15th is not spread over 15 days (from Pluty, 27 Oct 2026). The personal
   // category never shapes a shared figure, and a day still to come is not a first day.
   const today = todayISO();
-  const first = DATA.expenses.filter(e => isSharedCategory(e.category) && e.date <= today)
+  const first = DATA.expenses.filter(e => isHouseCategory(e.category) && e.date <= today)
     .reduce((min, e) => (!min || e.date < min ? e.date : min), '');
   const startDay = first && first.slice(0, 7) === monthKey ? Number(first.slice(8, 10)) : 1;
   const daysSoFar = isCurrent ? Math.max(1, new Date().getDate() - startDay + 1) : (monthKey < current ? days - startDay + 1 : 0);
@@ -775,7 +800,7 @@ function monthPace(monthKey, spent) {
 // Shared categories only, like every house total: the personal category stays out.
 function expensesByDay(span, pay = 'all', who = 'all') {
   const list = expensesIn(span)
-    .filter(e => isSharedCategory(e.category))
+    .filter(e => isHouseCategory(e.category))
     .filter(e => pay === 'all' || e.payment === pay)
     .filter(e => who === 'all' || (e.paidBy || 'debora') === who);
   const days = [];
@@ -817,7 +842,34 @@ function updateExpense(id, fields) {
   if (!e) return;
   const updated = { ...e, ...fields };
   Object.assign(updated, frozenFields(updated.amount, updated.currency));
-  if (FIREBASE_READY && isSharedCategory(updated.category)) {
+  const wasShared = isSharedCategory(e.category), nowShared = isSharedCategory(updated.category);
+  // a move between the shared data and this phone needs the shared data loaded, or one of
+  // the two copies would be lost or left behind
+  if (FIREBASE_READY && wasShared !== nowShared && !firestoreFns) {
+    showToast('Needs a connection to move it to that category');
+    return;
+  }
+  // Moved from a shared category to one on this phone only (batch B): the shared copy is
+  // deleted, so it leaves the other phone too, and the expense lives here under a new id
+  if (FIREBASE_READY && wasShared && !nowShared) {
+    deleteSharedExpense(id);
+    DATA.expenses = DATA.expenses.filter(x => x.id !== id);
+    const { id: _old, ...rest } = updated;
+    DATA.expenses.push({ ...rest, id: 'e' + Date.now() + Math.random().toString(36).slice(2, 7) });
+    saveData();
+    return;
+  }
+  // Moved from this phone into a shared category: it is added to the shared data, the
+  // copy on this phone goes, and the shared one comes back through the listener
+  if (FIREBASE_READY && !wasShared && nowShared) {
+    const { id: _old, ...rest } = updated;
+    DATA.expenses = DATA.expenses.filter(x => x.id !== id);
+    saveData();
+    // refused by the shared data (not a lost connection: those writes wait): it comes back here
+    addSharedExpense(rest, () => { if (!DATA.expenses.some(x => x.id === id)) { DATA.expenses.push(e); saveData(); renderCurrentView(); } });
+    return;
+  }
+  if (FIREBASE_READY && nowShared) {
     updateSharedExpense(id, updated);
     return;
   }
@@ -867,10 +919,13 @@ async function startSharedSync() {
     onSnapshot(doc(firestoreDb, 'meta', 'budgets'), (snap) => {
       // the same document also carries the shared settings (categories, people, currencies)
       // as one text field, so no new Firestore rule is needed
-      const { _settings, _budgetBase, _months, _flat, ...budgets } = snap.exists() ? snap.data() : {};
+      const { _settings, _apart, _budgetBase, _months, _flat, ...budgets } = snap.exists() ? snap.data() : {};
       // the currency the shared budgets were typed in arrives with them, in the same write
       // the settings first: the budgets are read against the categories of today
       if (typeof _settings === 'string') receiveSharedSettings(_settings);
+      // which categories are Apart travels in its own field, so a phone on v40 or older that
+      // saves the settings can never wipe it (it writes _settings only, with merge)
+      receiveSharedApart(_apart, typeof _settings === 'string');
       const writeBack = receiveSharedBudgets(budgets, _budgetBase, _months, _flat);
       if (writeBack) saveSharedBudgets(sharedBudgetDoc());
       renderCurrentView();
@@ -883,10 +938,10 @@ async function startSharedSync() {
     showToast('Could not connect to the shared house data');
   }
 }
-function addSharedExpense(record) {
+function addSharedExpense(record, onFail) {
   if (!firestoreFns) return;
   firestoreFns.addDoc(firestoreFns.collection(firestoreDb, 'expenses'), record)
-    .catch(() => showToast('Could not save, check your connection'));
+    .catch(() => { showToast('Could not save, check your connection'); if (onFail) onFail(); });
 }
 function updateSharedExpense(id, fields) {
   if (!firestoreFns) return;
@@ -1142,7 +1197,7 @@ function renderDashboard() {
   const inMonth = state.statsPeriod === 'month';
   renderPeriod(frame);
   renderLetter();
-  const totalSpent = totalFor(expensesIn(frame).filter(e => isSharedCategory(e.category)));
+  const totalSpent = totalFor(expensesIn(frame).filter(e => isHouseCategory(e.category)));
   // with a budget on only some categories, its label names the budget, so it never reads as
   // a sum of the big number
   const facts = budgetFacts();
@@ -1157,7 +1212,7 @@ function renderDashboard() {
   const pctText = totalBudget > 0 ? Math.round(counted / totalBudget * 100) + '%' : '';
   const heroAmount = displayAmount(totalSpent);
   const leftAmount = facts ? displayAmount(Math.abs(facts.left)) : '';
-  const budgeted = CATEGORIES.filter(c => isSharedCategory(c.id) && budgetFor(c.id, periodMonth() || currentMonthKey()) > 0);
+  const budgeted = CATEGORIES.filter(c => isHouseCategory(c.id) && budgetFor(c.id, periodMonth() || currentMonthKey()) > 0);
   const budgetScope = budgeted.length === 1 ? escapeHTML(budgeted[0].label) : `${budgeted.length} categories`;
   let sub = periodSub(frame);
   // with a budget on only some categories, the line says how much of the budget is used and on what
@@ -1198,7 +1253,20 @@ function renderDashboard() {
 
   const grid = document.getElementById('category-grid');
   grid.innerHTML = '';
-  CATEGORIES.forEach(cat => {
+  // Under the house boxes, the categories that never count in the house total, each kind in
+  // its own section: Apart, then the ones only on this phone (batch B, Debora's picks m-h1 and C)
+  const tiles = CATEGORIES.filter(c => isHouseCategory(c.id));
+  const section = (title, list) => {
+    if (!list.length) return;
+    const head = document.createElement('div');
+    head.className = 'apart-head';
+    head.innerHTML = `<h2>${title}</h2><small>Not in the house total</small>`;
+    tiles.push(head, ...list);
+  };
+  section('Apart', CATEGORIES.filter(c => isApartCategory(c.id)));
+  section('Only on my phone', CATEGORIES.filter(c => !isSharedCategory(c.id)));
+  tiles.forEach(cat => {
+    if (cat.nodeType === 1) { grid.appendChild(cat); return; }
     const spent = totalFor(expensesIn(frame).filter(e => e.category === cat.id));
     const budget = inMonth ? budgetFor(cat.id, periodMonth()) : 0;
     const over = budget > 0 && spent > budget;
@@ -1517,7 +1585,7 @@ function expenseRowEl(e) {
 // The Stats tab (renderAnalysis) lives in stats.js.
 
 function buildWhoPaidCard(span) {
-  const sharedIds = new Set(CATEGORIES.filter(c => isSharedCategory(c.id)).map(c => c.id));
+  const sharedIds = new Set(CATEGORIES.filter(c => isHouseCategory(c.id)).map(c => c.id));
   const list = expensesIn(span).filter(e => sharedIds.has(e.category));
   const totals = {};
   PEOPLE.forEach(p => { totals[p.id] = 0; });
@@ -1542,7 +1610,7 @@ function buildWhoPaidCard(span) {
 }
 
 function buildSpendSummaryHTML(span) {
-  const rows = CATEGORIES.filter(c => isSharedCategory(c.id)).map(cat => {
+  const rows = CATEGORIES.filter(c => isHouseCategory(c.id)).map(cat => {
     const list = expensesIn(span).filter(e => e.category === cat.id);
     const spent = totalFor(list);
     const byPerson = {};

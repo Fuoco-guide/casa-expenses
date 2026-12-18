@@ -310,14 +310,14 @@ function renderPeriod(frame) {
 }
 
 function statsShared() {
-  return DATA.expenses.filter(e => isSharedCategory(e.category));
+  return DATA.expenses.filter(e => isHouseCategory(e.category));
 }
 function statsBetween(list, from, to) {
   return list.filter(e => e.date >= from && e.date <= to);
 }
 // Category totals for a list, largest first, without the empty ones.
 function statsByCategory(list) {
-  return CATEGORIES.filter(c => isSharedCategory(c.id))
+  return CATEGORIES.filter(c => isHouseCategory(c.id))
     .map(cat => ({ cat, total: totalFor(list.filter(e => e.category === cat.id)) }))
     .filter(x => x.total > 0)
     .sort((a, b) => b.total - a.total);
@@ -469,7 +469,7 @@ function renderAnalysis() {
   if (cmp) {
     const nowList = statsBetween(shared, frame.start, frame.spanEnd);
     const beforeList = statsBetween(shared, frame.prevStart, frame.prevEnd);
-    const rows = CATEGORIES.filter(c => isSharedCategory(c.id) && (!sel || c.id === sel)).map(cat => {
+    const rows = CATEGORIES.filter(c => isHouseCategory(c.id) && (!sel || c.id === sel)).map(cat => {
       const a = totalFor(nowList.filter(e => e.category === cat.id));
       const b = totalFor(beforeList.filter(e => e.category === cat.id));
       return { cat, diff: a - b, any: a + b > 0 };

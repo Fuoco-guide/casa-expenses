@@ -106,6 +106,27 @@ function labelKeywords(label) {
   return label.toLowerCase().split(/\s+/).filter(w => /^[\p{L}\p{N}]{3,}$/u.test(w));
 }
 
+// Which shared categories are Apart, cut down to a safe shape: { ids, updatedAt }.
+function cleanApart(raw) {
+  const a = raw && typeof raw === 'object' ? raw : {};
+  const ids = Array.isArray(a.ids) ? a.ids.filter((id, i, all) => typeof id === 'string' && /^[a-z0-9_]{1,24}$/.test(id) && isSharedCategory(id) && all.indexOf(id) === i).slice(0, MAX_CATEGORIES) : [];
+  return { ids, updatedAt: typeof a.updatedAt === 'string' ? a.updatedAt : null };
+}
+// The categories made as Only mine on this phone, cut down to a safe shape. Their id always
+// starts with OWN_PREFIX, so isSharedCategory() can never send one anywhere.
+function cleanOwnCategories(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : [])
+    .map(c => (c && typeof c === 'object' ? {
+      id: c.id,
+      label: typeof c.label === 'string' ? c.label.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) : '',
+      tone: typeof c.tone === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c.tone) ? c.tone : null,
+      icon: typeof c.icon === 'string' && Object.prototype.hasOwnProperty.call(CUSTOM_ICONS, c.icon) ? c.icon : null,
+    } : null))
+    .filter(c => c && typeof c.id === 'string' && /^[a-z0-9_]{1,24}$/.test(c.id) && c.id.startsWith(OWN_PREFIX) && c.label && !seen.has(c.id) && seen.add(c.id))
+    .slice(0, MAX_CATEGORIES);
+}
+
 // Rebuilds PEOPLE, ALL_CATEGORIES and CATEGORIES from DATA.settings. Call it after any
 // change to the settings or to the identity of the phone.
 function applySettings() {
@@ -141,17 +162,30 @@ function applySettings() {
 
   // the personal category keeps its place and carries its owner's name
   const owner = PEOPLE.find(p => p.id === 'debora');
-  const personal = { ...DEFAULT_CATEGORIES.find(c => !isSharedCategory(c.id)), label: owner ? owner.label : 'Debora' };
-  ALL_CATEGORIES = [...shared.slice(0, 4), personal, ...shared.slice(4)];
+  const personal = { ...DEFAULT_CATEGORIES.find(c => c.id === 'debora'), label: owner ? owner.label : 'Debora' };
+  // the Only mine categories of this phone come last. They never leave it
+  DATA.ownCategories = cleanOwnCategories(DATA.ownCategories);
+  const own = DATA.ownCategories.map(c => ({ id: c.id, label: c.label, tone: c.tone || CATEGORY_TONES[0], icon: CUSTOM_ICONS[c.icon || 'star'], iconKey: c.icon || 'star', lineIcon: true, custom: true, keywords: labelKeywords(c.label) }));
+  DATA.expenses.forEach(e => {
+    if (!isSharedCategory(e.category) && e.category !== 'debora' && plainId(e.category) && !own.some(c => c.id === e.category)) {
+      own.push({ id: e.category, label: 'Other', tone: '#7A8CA5', icon: CUSTOM_ICONS.star, iconKey: 'star', lineIcon: true, custom: true, orphan: true, keywords: [] });
+    }
+  });
+  ALL_CATEGORIES = [...shared.slice(0, 4), personal, ...shared.slice(4), ...own];
+  DATA.apart = DATA.apart ? cleanApart(DATA.apart) : null;
+  APART_IDS = new Set((DATA.apart ? DATA.apart.ids : []).filter(id => shared.some(c => c.id === id)));
   CATEGORIES = categoriesForIdentity(DATA.identity);
 
   if (!activeCurrencies().includes(state.displayCurrency)) state.displayCurrency = mainCurrency();
   if (!activeCurrencies().includes(DATA.lastCurrency)) DATA.lastCurrency = mainCurrency();
 }
 
-// Saves a change made on this phone, redraws what depends on it, and shares it.
-function saveSettings(change) {
+// Saves a change made on this phone, redraws what depends on it, and shares it. `apartIds`,
+// when given, is the new list of Apart categories: it goes in the same write, so the other
+// phone never sees a new Apart category counted in the house for a moment.
+function saveSettings(change, apartIds) {
   DATA.settings = cleanSettings({ ...DATA.settings, ...change, updatedAt: new Date().toISOString() });
+  if (apartIds) DATA.apart = cleanApart({ ids: apartIds, updatedAt: DATA.settings.updatedAt });
   applySettings();
   saveData();
   renderChoiceToggles();
@@ -159,8 +193,10 @@ function saveSettings(change) {
   renderCurrentView();
   if (FIREBASE_READY && firestoreFns) {
     const sent = DATA.settings.updatedAt;
-    firestoreFns.setDoc(firestoreFns.doc(firestoreDb, 'meta', 'budgets'), { _settings: JSON.stringify(DATA.settings) }, { merge: true })
-      .then(() => { DATA.settingsSentAt = sent; saveData(); })
+    const values = { _settings: JSON.stringify(DATA.settings) };
+    if (apartIds) values._apart = JSON.stringify(DATA.apart);
+    firestoreFns.setDoc(firestoreFns.doc(firestoreDb, 'meta', 'budgets'), values, { merge: true })
+      .then(() => { DATA.settingsSentAt = sent; if (apartIds) DATA.apartSentAt = sent; saveData(); })
       .catch(() => showToast('Could not share the change, check your connection'));
   }
 }
@@ -195,6 +231,48 @@ function receiveSharedSettings(json) {
   updateCurrencyPills();
   // a currency switched on from the other phone needs its rate here too
   if (activeCurrencies().join() !== currenciesBefore) refreshExchangeRate().then(() => renderCurrentView());
+}
+
+// Sends the Apart list saved here that has not reached the shared document yet.
+function sendApart() {
+  if (!(FIREBASE_READY && firestoreFns && DATA.apart)) return;
+  const sent = DATA.apart.updatedAt;
+  firestoreFns.setDoc(firestoreFns.doc(firestoreDb, 'meta', 'budgets'), { _apart: JSON.stringify(DATA.apart) }, { merge: true })
+    .then(() => { DATA.apartSentAt = sent; saveData(); })
+    .catch(() => {});
+}
+// The Apart list as the shared document holds it. The newer change wins, like the settings.
+// `withSettings` is true when the document also carried the shared settings, so the
+// categories of the house are known.
+function receiveSharedApart(json, withSettings = true) {
+  const mine = DATA.apart ? cleanApart(DATA.apart) : null;
+  const pending = !!(mine && mine.updatedAt && DATA.apartSentAt !== mine.updatedAt);
+  if (typeof json !== 'string') {
+    if (mine) { if (pending) sendApart(); return; }
+    if (!withSettings) return;
+    // No phone has said yet which categories are Apart. Debora decided on 18 December 2026
+    // that the category Victor made for his own spending is one. Each phone works it out the
+    // same way and sends nothing, so a real choice made on the other phone always wins.
+    const ids = ALL_CATEGORIES.filter(c => isSharedCategory(c.id) && !c.orphan && /^victor$/i.test(c.label.trim())).map(c => c.id);
+    DATA.apart = { ids, updatedAt: '2026-12-18T00:00:00.000Z' };
+    DATA.apartSentAt = DATA.apart.updatedAt;
+    applySettings();
+    saveData();
+    return;
+  }
+  let parsed;
+  try { parsed = JSON.parse(json); } catch (e) { return; }
+  const next = cleanApart(parsed);
+  if (mine && mine.ids.join() === next.ids.join()) {
+    // the same list: nothing is waiting to be sent any more
+    if (DATA.apartSentAt !== mine.updatedAt) { DATA.apartSentAt = mine.updatedAt; saveData(); }
+    return;
+  }
+  if (pending && (!next.updatedAt || next.updatedAt < mine.updatedAt)) { sendApart(); return; }
+  DATA.apart = next;
+  DATA.apartSentAt = next.updatedAt;
+  applySettings();
+  saveData();
 }
 
 // Every expense this phone can see, as a spreadsheet file. Semicolons and comma decimals,
@@ -264,6 +342,8 @@ function buildBackup(now = new Date()) {
     exchangeRate: DATA.exchangeRate || null, lastCurrency: DATA.lastCurrency || 'EUR',
     moments: DATA.moments || [], dismissedRuns: DATA.dismissedRuns || [],
     settings: DATA.settings || null, rates: DATA.rates || null, ratesBase: DATA.ratesBase || null,
+    // batch B: which shared categories are Apart, and the Only mine categories of this phone
+    apart: DATA.apart || null, ownCategories: DATA.ownCategories || [],
     personalBudgetBase: plainBudgets().personalBase, budgetBase: plainBudgets().base,
   };
 }
@@ -334,12 +414,12 @@ function renderSettings() {
   const over = budget > 0 && spent > budget;
   const marks = CATEGORIES.map(cat => `<span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span>`).join('');
   const travel = travelCurrencies();
-  const canAddCategory = ALL_CATEGORIES.filter(c => isSharedCategory(c.id)).length < MAX_CATEGORIES - 1;
+  const canAddCategory = CATEGORIES.length < MAX_CATEGORIES;
 
   box.innerHTML = `
     <h2 class="set-group first">Your money</h2>
     <section class="set-card">
-      <div class="set-head"><b>Categories</b><span>${CATEGORIES.length} of ${CATEGORIES.some(c => !isSharedCategory(c.id)) ? MAX_CATEGORIES : MAX_CATEGORIES - 1}</span></div>
+      <div class="set-head"><b>Categories</b><span>${CATEGORIES.length} of ${MAX_CATEGORIES}</span></div>
       <div class="set-marks" id="set-marks">${marks}</div>
       <div class="set-acts">${canAddCategory ? `<button type="button" class="set-btn" id="set-cat-add">${SET_PLUS}Add a category</button>` : ''}<button type="button" class="set-btn quiet" id="set-cat-edit">Edit</button></div>
     </section>
@@ -380,7 +460,7 @@ function renderSettings() {
     </section>
     <section class="set-card">
       <div class="set-head"><b>Spreadsheet</b></div>
-      <p class="set-note">The house expenses in one file, to open in Excel, Numbers or Google Sheets.</p>
+      <p class="set-note">The shared expenses in one file, to open in Excel, Numbers or Google Sheets.</p>
       <div class="set-acts"><button type="button" class="set-btn quiet" id="set-csv"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>Export</button></div>
     </section>
 
@@ -445,8 +525,8 @@ function peopleWith(id, change) {
 }
 function privacyText() {
   const lines = [];
-  if (CATEGORIES.some(c => !isSharedCategory(c.id))) lines.push('Your personal category stays on this phone. It is never sent anywhere.');
-  lines.push('The house expenses, the budgets and the settings are shared between the phones through a private database, so everyone sees the same numbers.');
+  if (CATEGORIES.some(c => !isSharedCategory(c.id))) lines.push('A category only on your phone is never sent anywhere.');
+  lines.push('The house and Apart expenses, the budgets and the settings are shared between the phones through a private database, so everyone sees the same numbers.');
   lines.push('For exchange rates the app asks one service and sends the currency codes only, never an amount.');
   lines.push('The app has no ads and collects nothing about how you use it.');
   return lines;
@@ -532,26 +612,77 @@ function wireSetSheet() {
 function sharedCategoryList() {
   return ALL_CATEGORIES.filter(c => isSharedCategory(c.id) && !c.orphan).map(c => ({ id: c.id, label: c.label, tone: categoryTone(c), icon: c.iconKey || null }));
 }
+// How many shared categories there are: the stored list holds at most MAX_CATEGORIES - 1, so
+// the personal category always has its place on Debora's phone.
+function sharedCategoryCount() {
+  return ALL_CATEGORIES.filter(c => isSharedCategory(c.id)).length;
+}
+// The owner of the other phone, for "Victor sees it too".
+function otherPhoneOwner() {
+  const other = DEFAULT_PEOPLE.find(p => p.id !== DATA.identity) || DEFAULT_PEOPLE[1];
+  const person = PEOPLE.find(p => p.id === other.id);
+  return person ? person.label : other.label;
+}
+// The line under a category in the lists of Settings: what its kind means.
+function categoryKindNote(cat) {
+  const kind = categoryKind(cat.id);
+  if (kind === 'apart') return 'Not in the house total';
+  if (kind === 'mine') return 'Only on my phone';
+  return '';
+}
 function openCategoriesSheet() {
-  const shared = ALL_CATEGORIES.filter(c => isSharedCategory(c.id));
-  const personal = CATEGORIES.find(c => !isSharedCategory(c.id));
-  const row = (cat, locked) => `<button type="button" class="set-row" ${locked ? 'disabled' : `data-id="${cat.id}"`}><span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span><b>${escapeHTML(cat.label)}</b>${locked ? '<small>only on this phone</small>' : '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'}</button>`;
+  const chevron = '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  // the personal category is fixed: it carries its owner's name and cannot be changed here
+  const row = (cat) => {
+    const locked = cat.id === 'debora';
+    const note = categoryKindNote(cat);
+    return `<button type="button" class="set-row" ${locked ? 'disabled' : `data-id="${cat.id}"`}><span class="set-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat, 'art')}</span><span class="grow"><b>${escapeHTML(cat.label)}</b>${note ? `<small>${note}</small>` : ''}</span>${locked ? '' : chevron}</button>`;
+  };
   const body = openSetSheet('Categories', `
-    <div class="set-list">${shared.map(c => row(c, false)).join('')}${personal ? row(personal, true) : ''}</div>
-    ${shared.length < MAX_CATEGORIES - 1 ? `<button type="button" class="btn-primary btn-wide" id="sheet-cat-add">Add a category</button>` : '<p class="set-note">That is the most the app holds, so adding an expense stays quick.</p>'}
+    <div class="set-list">${CATEGORIES.map(row).join('')}</div>
+    ${CATEGORIES.length < MAX_CATEGORIES ? `<button type="button" class="btn-primary btn-wide" id="sheet-cat-add">Add a category</button>` : '<p class="set-note">That is the most the app holds, so adding an expense stays quick.</p>'}
   `);
   body.querySelectorAll('.set-row[data-id]').forEach(btn => btn.addEventListener('click', () => openCategoryEditor(btn.dataset.id)));
   const add = document.getElementById('sheet-cat-add');
   if (add) add.addEventListener('click', () => openCategoryEditor(null));
 }
+// The three kinds a new category can have, as the editor offers them (Debora's pick, 18 Dec 2026).
+function categoryKindOptions() {
+  const other = otherPhoneOwner();
+  return [
+    { kind: 'house', title: 'House', note: 'Counts in the total. Both phones see it.' },
+    { kind: 'apart', title: 'Apart, both see it', note: `Not in the total. ${other} sees it too.` },
+    { kind: 'mine', title: 'Only on my phone', note: `Not in the total. Never sent to ${other}.` },
+  ];
+}
 function openCategoryEditor(id) {
   const list = sharedCategoryList();
   const cat = id ? ALL_CATEGORIES.find(c => c.id === id) : null;
+  const ownList = cleanOwnCategories(DATA.ownCategories);
+  const isOwn = !!id && !isSharedCategory(id);
   // a stand in ("Other") is not in the stored list yet. Saving it here makes it a real category again.
-  const current = id ? (list.find(c => c.id === id) || (cat && cat.orphan ? { id, label: cat.label, tone: categoryTone(cat), icon: 'star' } : null)) : null;
+  const stored = isOwn ? ownList.find(c => c.id === id) : list.find(c => c.id === id);
+  const current = id ? (stored || (cat && cat.orphan ? { id, label: cat.label, tone: categoryTone(cat), icon: 'star' } : null)) : null;
   const made = !current || (cat && cat.custom);
   const used = id ? DATA.expenses.filter(e => e.category === id).length : 0;
-  const draft = current ? { ...current } : { id: null, label: '', tone: CATEGORY_TONES.find(t => !list.some(c => c.tone === t)) || CATEGORY_TONES[0], icon: 'star' };
+  const draft = current ? { ...current } : { id: null, label: '', tone: CATEGORY_TONES.find(t => !CATEGORIES.some(c => categoryTone(c) === t)) || CATEGORY_TONES[0], icon: 'star' };
+  // a new category picks one of three kinds. A shared one can move between House and Apart,
+  // because both live in the shared data. Only mine stays as it is: moving it would send
+  // expenses that were promised to stay on this phone, or take shared ones away
+  draft.kind = id ? categoryKind(id) : 'house';
+  const sharedFull = sharedCategoryCount() >= MAX_CATEGORIES - 1;
+  if (!id && sharedFull) draft.kind = 'mine';
+  const options = categoryKindOptions().filter(o => (id ? o.kind !== 'mine' : true));
+  const kindPicker = isOwn
+    ? `<div class="field-label">In the house total?
+      <div class="set-fixed"><b>Only on my phone</b><span>Not in the total. Never sent to ${escapeHTML(otherPhoneOwner())}.</span></div>
+    </div>`
+    : `<div class="field-label"><span id="cat-kind-label">In the house total?</span>
+      <div class="kind-opts" id="cat-kinds" role="radiogroup" aria-labelledby="cat-kind-label">${options.map(o => {
+        const off = !id && sharedFull && o.kind !== 'mine';
+        return `<button type="button" class="kind-opt" role="radio" data-kind="${o.kind}"${off ? ' disabled' : ''}><span class="kind-dot" aria-hidden="true"></span><span><b>${escapeHTML(o.title)}</b><small>${escapeHTML(off ? 'Full. Remove a House or Apart category first.' : o.note)}</small></span></button>`;
+      }).join('')}</div>
+    </div>`;
 
   const body = openSetSheet(current ? 'Edit category' : 'New category', `
     <label class="field-label">Name
@@ -563,33 +694,70 @@ function openCategoryEditor(id) {
     ${made ? `<div class="field-label">Icon
       <div class="set-icons" id="cat-icons" role="group" aria-label="Icon">${Object.keys(CUSTOM_ICONS).map(k => `<button type="button" class="set-icon" data-icon="${k}" aria-label="${k}"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="${CUSTOM_ICONS[k]}"/></svg></button>`).join('')}</div>
     </div>` : ''}
+    ${kindPicker}
     <button type="button" class="btn-primary btn-wide" id="cat-save">${current ? 'Save' : 'Add category'}</button>
     ${current ? (used > 0
       ? `<p class="set-note center">It holds ${used === 1 ? '1 expense' : `${used} expenses`}, so it cannot be removed.</p>`
-      : (list.length > 1 ? '<button type="button" class="btn-danger" id="cat-remove">Remove this category</button>' : '')) : ''}
+      : (isOwn || list.length > 1 ? '<button type="button" class="btn-danger" id="cat-remove">Remove this category</button>' : '')) : ''}
   `);
   const name = document.getElementById('cat-name');
   name.value = draft.label;
   const paint = () => {
     body.querySelectorAll('.set-swatch').forEach(b => { const on = b.dataset.tone.toLowerCase() === String(draft.tone).toLowerCase(); b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     body.querySelectorAll('.set-icon').forEach(b => { const on = b.dataset.icon === draft.icon; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); b.style.background = on ? draft.tone : ''; });
+    body.querySelectorAll('.kind-opt').forEach(b => { const on = b.dataset.kind === draft.kind; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
   };
   body.querySelectorAll('.set-swatch').forEach(b => b.addEventListener('click', () => { draft.tone = b.dataset.tone; paint(); }));
   body.querySelectorAll('.set-icon').forEach(b => b.addEventListener('click', () => { draft.icon = b.dataset.icon; paint(); }));
+  body.querySelectorAll('.kind-opt').forEach(b => b.addEventListener('click', () => { draft.kind = b.dataset.kind; paint(); }));
+  // a radio group: the arrow keys move the choice, and only the chosen row is a tab stop
+  const kindsEl = document.getElementById('cat-kinds');
+  if (kindsEl) kindsEl.addEventListener('keydown', (ev) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[ev.key];
+    if (!step) return;
+    ev.preventDefault();
+    const opts = [...kindsEl.querySelectorAll('.kind-opt:not(:disabled)')];
+    const at = opts.findIndex(o => o.dataset.kind === draft.kind);
+    const next = opts[(at + step + opts.length) % opts.length];
+    draft.kind = next.dataset.kind; paint(); next.focus();
+  });
   paint();
 
   document.getElementById('cat-save').addEventListener('click', () => {
     const label = name.value.replace(/\s+/g, ' ').trim();
     if (!label) { showToast('Give it a name'); return; }
-    const entry = { id: draft.id || 'c' + Date.now().toString(36), label, tone: draft.tone, icon: made ? draft.icon : (current ? current.icon : null) };
-    const next = list.some(c => c.id === entry.id) ? list.map(c => (c.id === entry.id ? entry : c)) : list.concat([entry]);
-    saveSettings({ categories: next });
+    const icon = made ? draft.icon : (current ? current.icon : null);
+    if (draft.kind === 'mine') {
+      // Only mine: saved on this phone and nowhere else
+      const entry = { id: draft.id || OWN_PREFIX + Date.now().toString(36), label, tone: draft.tone, icon: icon || 'star' };
+      DATA.ownCategories = ownList.some(c => c.id === entry.id) ? ownList.map(c => (c.id === entry.id ? entry : c)) : ownList.concat([entry]);
+      applySettings();
+      saveData();
+      renderChoiceToggles();
+      renderCurrentView();
+    } else {
+      const entry = { id: draft.id || 'c' + Date.now().toString(36), label, tone: draft.tone, icon };
+      const next = list.some(c => c.id === entry.id) ? list.map(c => (c.id === entry.id ? entry : c)) : list.concat([entry]);
+      const apartNow = [...APART_IDS].filter(x => x !== entry.id);
+      const apartNext = draft.kind === 'apart' ? apartNow.concat([entry.id]) : apartNow;
+      // the Apart list is sent only when it changes, so a rename never rewrites it
+      const changed = apartNext.slice().sort().join() !== [...APART_IDS].sort().join();
+      saveSettings({ categories: next }, changed ? apartNext : undefined);
+    }
     showToast(current ? 'Category saved' : `${label} added`);
     openCategoriesSheet();
   });
   const remove = document.getElementById('cat-remove');
   if (remove) remove.addEventListener('click', () => {
-    saveSettings({ categories: list.filter(c => c.id !== id) });
+    if (isOwn) {
+      DATA.ownCategories = ownList.filter(c => c.id !== id);
+      applySettings();
+      saveData();
+      renderChoiceToggles();
+      renderCurrentView();
+    } else {
+      saveSettings({ categories: list.filter(c => c.id !== id) }, APART_IDS.has(id) ? [...APART_IDS].filter(x => x !== id) : undefined);
+    }
     showToast('Category removed');
     openCategoriesSheet();
   });
