@@ -1176,6 +1176,10 @@ function categoryArtHTML(cat) {
 function categoryTone(cat) { return cat.tone || (CATEGORY_ART[cat.id] || {}).tone || COLORS.spent; }
 
 // "343,27 €" as markup with the whole part large and the cents and sign smaller.
+// The size class of a big figure: long from 9 characters, smaller again from 12 (Pluty v46)
+function amountSize(text, at = 9) {
+  return text.length >= 12 ? 'long xlong' : text.length >= at ? 'long' : '';
+}
 function splitAmountHTML(text) {
   const i = text.lastIndexOf(',');
   if (i < 0) return escapeHTML(text);
@@ -1237,19 +1241,6 @@ function openCategory(catId) {
   renderCategoryView();
 }
 
-// The big ring on Home: the month's house spending against the house budget.
-function dialSVG(spent, budget) {
-  const size = 220, stroke = 14, r = (size - stroke) / 2, c = 2 * Math.PI * r, m = size / 2;
-  const pct = budget > 0 ? Math.min(spent / budget, 1) : 0;
-  const tone = budget > 0 && spent > budget ? COLORS.over : '#FFFFFF';
-  const arc = pct > 0
-    ? `<circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${tone}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * pct).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${m} ${m})"/>`
-    : '';
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
-    <circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="rgba(7,22,43,0.35)" stroke-width="${stroke}"/>
-    ${arc}
-  </svg>`;
-}
 // The line inside a ring: "spent in November", "spent this week" with its dates under it.
 function periodSub(frame) {
   if (frame.period === 'month') return `spent in ${monthLabelShort(frame.start.slice(0, 7))}`;
@@ -1267,51 +1258,13 @@ function renderDashboard() {
   // with a budget on only some categories, its label names the budget, so it never reads as
   // a sum of the big number
   const facts = budgetFacts();
-  // the ring is measured against the budget only in Month: budgets are monthly
-  const totalBudget = inMonth && facts ? facts.budget : 0;
   const average = inMonth ? monthPace(periodMonth(), totalSpent).averagePerDay : frame.period === 'day' ? null : periodAverage(frame, totalSpent);
   const averageLabel = frame.period === 'week' && frame.current ? 'Daily average this week' : 'Daily average';
-  // the big number is everything spent; the ring, Left and Over count only the categories with a budget
-  const counted = totalBudget > 0 ? facts.used : totalSpent;
-  const partial = totalBudget > 0 && facts.partial;
-  const isOver = totalBudget > 0 && facts.over;
-  const pctText = totalBudget > 0 ? Math.round(counted / totalBudget * 100) + '%' : '';
-  const heroAmount = displayAmount(totalSpent);
-  const leftAmount = facts ? displayAmount(Math.abs(facts.left)) : '';
-  const budgeted = CATEGORIES.filter(c => isHouseCategory(c.id) && budgetFor(c.id, periodMonth() || currentMonthKey()) > 0);
-  const budgetScope = budgeted.length === 1 ? escapeHTML(budgeted[0].label) : `${budgeted.length} categories`;
-  let sub = periodSub(frame);
-  // with a budget on only some categories, the line says how much of the budget is used and on what
-  if (totalBudget > 0 && partial) sub = `${sub}<small class="dial-note">${displayAmount(counted)} of ${displayAmount(totalBudget)} budget on ${budgetScope}</small>`;
-  // over budget: the badge says it and the facts give the amount, so the line only names the budget
-  else if (isOver) sub = `of ${displayAmount(totalBudget)}`;
-  else if (totalBudget > 0) sub = `${pctText} of ${displayAmount(totalBudget)}`;
+  // batch D (Pluty v46): the Spent card in place of the ring (home.js). With a budget it says
+  // Left or Over, then Daily avg
+  renderSpentCard(frame, totalSpent, facts, average, averageLabel);
 
-  const hero = document.getElementById('overall-wheel');
-  // the dial is one button, so its spoken label has to carry the numbers it shows,
-  // with a partial budget the percent belongs to the budget line, not to the total
-  const spoken = [`${inMonth ? `Spent in ${monthLabel(periodMonth())}` : [frame.cap, periodDates(frame)].filter(Boolean).join(', ')}: ${heroAmount}${pctText && !partial ? `, ${pctText} of the budget` : ''}`];
-  if (totalBudget > 0 && partial) spoken.push(`${displayAmount(counted)} of ${displayAmount(totalBudget)} budget on ${budgeted.length === 1 ? budgeted[0].label : `${budgeted.length} categories`}`);
-  if (facts) spoken.push(`${facts.label}: ${leftAmount}`);
-  if (average !== null && totalSpent > 0) spoken.push(`${averageLabel}: ${displayAmount(average)}`);
-  hero.setAttribute('aria-label', spoken.join('. ') + '. Opens the spending breakdown.');
-  hero.innerHTML = `
-    ${dialSVG(counted, totalBudget)}
-    <div class="dial-in">
-      <div class="dial-amount ${heroAmount.length > 8 ? 'long' : ''}">${splitAmountHTML(heroAmount)}</div>
-      <div class="dial-sub">${sub}</div>
-      ${isOver ? OVER_BADGE : ''}
-    </div>
-  `;
-  const factsBox = document.getElementById('home-facts');
-  factsBox.innerHTML = `
-    ${facts ? `<div><span>${facts.label}</span><strong>${leftAmount}</strong></div>` : ''}
-    ${average !== null && totalSpent > 0 ? `<div><span>${averageLabel}</span><strong>${displayAmount(average)}</strong></div>` : ''}
-  `;
-  // no budget and nothing spent: no empty band under the dial
-  factsBox.classList.toggle('hidden', !factsBox.querySelector('div'));
-
-  // today only means something in a period that is still running. In Day the ring already says it
+  // today only means something in a period that is still running. In Day the Spent card already says it
   const todayCard = document.getElementById('today-card');
   const showToday = frame.current && !state.statsPicked && frame.period !== 'day';
   todayCard.classList.toggle('hidden', !showToday);
@@ -1344,17 +1297,20 @@ function renderDashboard() {
     const longName = cat.label.length > 11;
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'category-card';
+    // over budget, tile B (Pluty v46): a light red tile and a "+€70" badge in place of the words
+    card.className = 'category-card' + (over ? ' over' : '');
+    const overBy = spent - budget;
+    const badge = over ? (state.displayCurrency === mainCurrency() && Math.abs(overBy - Math.round(overBy)) < 0.005 ? wholeAmount(overBy) : displayAmount(overBy, narrowPhone() ? 7 : 9)) : '';
     // the category's colour as a full round mark with its white icon, and the budget as a thin
     // line under the name, red with the words when it is passed (Pluty v44)
     card.innerHTML = `
       <span class="cat-mini" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span>
       <span class="cat-text">
         <span class="cat-amount ${amount.length > 8 ? 'long' : ''} ${spent > 0 ? '' : 'zero'}">${amount}</span>
-        ${over ? `<span class="cat-over">${displayAmount(spent - budget, 10)} over</span>` : ''}
         <span class="cat-name${longName ? ' long' : ''}">${escapeHTML(cat.label)}</span>
         ${budget > 0 ? `<span class="cat-bar${over ? ' over' : ''}" aria-hidden="true"><i style="width:${Math.round(Math.min(spent / budget, 1) * 100)}%;${over ? '' : `background:${categoryTone(cat)}`}"></i></span>` : (anyBudget ? '<span class="cat-bar none" aria-hidden="true"></span>' : '')}
       </span>
+      ${over ? `<span class="cat-badge" aria-hidden="true">+${badge}</span>` : ''}
     `;
     // the budget line is hidden from screen readers, so the spoken label carries it (Uma)
     card.setAttribute('aria-label', [cat.label, amount, over ? `${displayAmount(spent - budget)} over budget` : budget > 0 ? `${Math.round((spent / budget) * 100)}% of ${displayAmount(budget)} budget` : ''].filter(Boolean).join(', '));
@@ -2224,6 +2180,7 @@ function finishInit() {
   document.getElementById('tools-back')?.addEventListener('click', () => { showView('profile'); renderProfile(); });
   document.getElementById('btn-close-budgets').addEventListener('click', () => document.getElementById('modal-budgets').classList.add('hidden'));
 
+  wireSpentCard();
   document.getElementById('overall-wheel').addEventListener('click', openSpendSummary);
   document.getElementById('overall-wheel').addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openSpendSummary(); }

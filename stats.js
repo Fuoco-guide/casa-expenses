@@ -325,9 +325,47 @@ function statsByCategory(list) {
 }
 // What was paid in each currency, as paid: these figures are exact, never converted.
 function statsByCurrency(list) {
-  const sums = {};
-  list.forEach(e => { sums[e.currency] = (sums[e.currency] || 0) + e.amount; });
-  return Object.keys(sums).sort((a, b) => sums[b] - sums[a]).map(code => ({ code, amount: sums[code] }));
+  const sums = {}, worth = {};
+  list.forEach(e => { sums[e.currency] = (sums[e.currency] || 0) + e.amount; worth[e.currency] = (worth[e.currency] || 0) + mainValue(e); });
+  // the order and the share go by value in the main currency: 800 baht is less than 757 euro
+  return Object.keys(sums).sort((a, b) => worth[b] - worth[a]).map(code => ({ code, amount: sums[code], worth: worth[code] }));
+}
+// "How you paid" (batch D, from Pluty v46 batch 2 and v48): a list like "Biggest expenses". The
+// currencies show when the money went out in more than one, card and cash when both were used.
+// Currency figures are as paid, exact; card and cash are in the currency on screen.
+// Colours (Pluty set B1): none of them is a category colour. The main currency is always teal,
+// the others take gold, then orange, then brown, so a currency keeps its colour.
+const PAID_MAIN = '#0E9384', PAID_OTHERS = ['#D4A017', '#C2410C', '#92400E'];
+const PAID_CARD = '#4F46E5', PAID_CASH = '#15803D';
+const PAID_ART = {
+  card: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3" fill="#FFFFFF"/><rect x="2" y="8.5" width="20" height="2.6" fill="#4F46E5"/></svg>',
+  cash: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" fill="#FFFFFF"/><circle cx="12" cy="12" r="3" fill="#15803D"/></svg>',
+};
+function statsPaidHTML(scope, frame) {
+  const all = scope.reduce((sum, e) => sum + mainValue(e), 0);
+  if (all <= 0) return '';
+  const share = (v) => { const p = Math.round((v / all) * 100); return v > 0 && p < 1 ? '<1' : String(p); };
+  const of = state.statsPicked || !['day', 'week', 'month', 'year'].includes(frame.period) ? 'total' : frame.period;
+  const sub = (v) => fill(`{pct}% of the ${of}`, { pct: share(v) });
+  const rows = [];
+  const money = statsByCurrency(scope);
+  // the row says the code (USD, EUR), a screen reader hears the name
+  const others = money.map(m => m.code).filter(code => code !== mainCurrency());
+  if (money.length > 1) money.forEach(m => {
+    const mark = currencyMark(m.code);
+    const tone = m.code === mainCurrency() ? PAID_MAIN : PAID_OTHERS[others.indexOf(m.code) % PAID_OTHERS.length];
+    // white on gold is too faint in sunlight (Uma): the gold marks get a dark sign
+    rows.push({ tone, art: `<b class="paid-sign${mark.length > 1 ? ' long' : ''}${tone === PAID_OTHERS[0] ? ' dark' : ''}">${escapeHTML(mark)}</b>`, code: m.code, name: currencyName(m.code), sub: sub(m.worth), amount: formatMoney(m.amount, m.code) });
+  });
+  const card = scope.filter(e => e.payment !== 'cash'), cash = scope.filter(e => e.payment === 'cash');
+  if (card.length && cash.length) {
+    // the card and cash pair starts its own set, so the two sets of shares never read as one
+    rows.push({ tone: PAID_CARD, set: rows.length > 0, art: PAID_ART.card, name: 'Card', sub: sub(card.reduce((s, e) => s + mainValue(e), 0)), amount: displayAmount(totalFor(card)) });
+    rows.push({ tone: PAID_CASH, art: PAID_ART.cash, name: 'Cash', sub: sub(cash.reduce((s, e) => s + mainValue(e), 0)), amount: displayAmount(totalFor(cash)) });
+  }
+  if (!rows.length) return '';
+  return `<h2 class="stats-h">How you paid</h2><ul class="exp-day stats-paid-list">${rows.map(r =>
+    `<li class="exp-row${r.set ? ' paid-set' : ''}"><div class="paid-row"><span class="exp-mark" style="background:${r.tone}" aria-hidden="true">${r.art}</span><span class="exp-main"><b>${r.code ? `<span aria-hidden="true">${escapeHTML(r.code)}</span><span class="sr-only">${escapeHTML(r.name)}</span>` : escapeHTML(r.name)}</b><small><span class="c">${escapeHTML(r.sub)}</span></small></span><span class="exp-amt"><b>${escapeHTML(r.amount)}</b></span></div></li>`).join('')}</ul>`;
 }
 // The line under the wheel against the period before. Null when there is nothing fair to
 // compare with: no earlier period, or tracking began after that period started.
@@ -654,9 +692,7 @@ function renderAnalysis() {
       : `<div><span class="stats-diff">${statsArrow(cmp.diff > 0)} ${displayAmount(Math.abs(cmp.diff))}</span> ${cmp.diff > 0 ? 'more' : 'less'} than ${frame.prevText}</div>`);
   }
   // Pluty v45, option A: under the wheel only the line against the period before. Where the
-  // month is heading goes to the foot of the line card, "Paid as" to the very end of the page.
-  const paid = statsByCurrency(scope);
-  const paidHTML = paid.length > 1 ? `<p class="stats-paid">Paid as ${paid.map(p => formatMoney(p.amount, p.code)).join(' and ')}</p>` : '';
+  // month is heading goes to the foot of the line card. Batch D: "How you paid" follows the people.
   const pace = frame.pace && !sel ? statsPaceLine(frame, shared) : '';
   if (statsIsEstimate()) lines.push('<div class="soft">Converted at today\u2019s rate</div>');
   if (lines.length) html += `<div class="stats-lines">${lines.join('')}</div>`;
@@ -677,9 +713,12 @@ function renderAnalysis() {
       const sum = totalFor(scope.filter(e => (e.paidBy || PEOPLE[0].id) === p.id));
       const amount = displayAmount(sum);
       // a six digit baht figure gets a smaller size so it stays inside the panel
-      return `<div class="stats-person"><span class="stats-avatar"${avatarTone(p)} aria-hidden="true">${escapeHTML(p.label.charAt(0))}</span><span class="stats-person-text"><small>${escapeHTML(p.label)}</small><strong class="${amount.length > (narrowPhone() ? 8 : 10) ? 'long' : ''}">${amount}</strong></span></div>`;
+      // on a 320 phone already from 8 characters ("1810,40 €", Pluty v48)
+      return `<div class="stats-person"><span class="stats-avatar"${avatarTone(p)} aria-hidden="true">${escapeHTML(p.label.charAt(0))}</span><span class="stats-person-text"><small>${escapeHTML(p.label)}</small><strong class="${amount.length > (narrowPhone() ? 7 : 10) ? 'long' : ''}">${amount}</strong></span></div>`;
     }).join('')}</div>`;
   }
+  // Pluty v48: the categories, then the people, then how the money went out
+  html += statsPaidHTML(scope, frame);
 
   // the report over time, for every period longer than a day. A month is one climbing line
   // against the month before (Pluty v44), a week, a year and picked dates are bars.
@@ -702,6 +741,10 @@ function renderAnalysis() {
     html += frame.wide
       ? `<div class="stats-axis">${frame.bars.map(b => `<span>${escapeHTML(b.label)}</span>`).join('')}</div>`
       : `<div class="stats-axis placed">${frame.bars.map((b, i) => (b.label ? `<span style="left:${(((i + 0.5) / frame.bars.length) * 100).toFixed(2)}%">${escapeHTML(b.label)}</span>` : '')).join('')}</div>`;
+
+    // Pluty v47: a cut bar says so under the chart, like the month line
+    const cutTags = frame.bars.filter((b, i) => tall.cut.has(i)).map(b => b.tag.replace(/ /g, '\u00a0'));
+    if (cutTags.length) html += `<div class="sl-note stats-cut-note">${fill('Drawn shorter to fit: {dates}', { dates: escapeHTML(cutTags.join(', ')) })}</div>`;
   }
 
   html += `<h2 class="stats-h">${selCat ? `Biggest in ${escapeHTML(selCat.label)}` : 'Biggest expenses'}</h2><ul class="exp-day" id="stats-big"></ul>`;
@@ -717,8 +760,6 @@ function renderAnalysis() {
         : `<span class="stats-arrow">${statsArrow(diff > 0)}</span><span class="stats-amount">${displayAmount(Math.abs(diff), narrowPhone() ? 8 : 11)}</span><span class="stats-word">${diff > 0 ? 'more' : 'less'}</span>`}</li>`).join('')}</ul>`;
   }
 
-  // the currencies the money was paid in close the page, small and grey (Pluty v45, option A)
-  html += paidHTML;
   box.innerHTML = html;
   // set as attributes, never written into the markup: escapeHTML leaves quotes alone
   const chart = document.getElementById('stats-chart');

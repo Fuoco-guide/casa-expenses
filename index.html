@@ -28,9 +28,13 @@
     </header>
     <div class="now-row hidden"><button type="button" class="now-btn"><span>Back to today</span></button></div>
 
-    <div id="overall-wheel" class="dial-wrap" role="button" tabindex="0" aria-label="View spending breakdown"></div>
-
-    <div id="home-facts" class="facts"></div>
+    <!-- batch D (Pluty v46): the Spent card in place of the ring. home.js draws it -->
+    <section id="spent-card" class="spent-card">
+      <div id="sc-chart" class="sc-chart hidden" role="slider" tabindex="0"></div>
+      <div id="overall-wheel" class="sc-text" role="button" tabindex="0" aria-label="View spending breakdown"></div>
+      <div id="home-facts" class="sc-facts"></div>
+      <button type="button" id="sc-info" class="sc-info hidden" aria-haspopup="dialog" aria-label="What does this chart show?"><span aria-hidden="true">i</span></button>
+    </section>
 
     <section id="today-card" class="today-card hidden" aria-label="Today"></section>
 
@@ -312,7 +316,7 @@
   </div>
 
   <div id="modal-set" class="modal-overlay hidden">
-    <div class="modal-sheet sheet-form">
+    <div class="modal-sheet sheet-form" role="dialog" aria-modal="true" aria-labelledby="set-sheet-title">
       <div class="modal-handle"></div>
       <div class="sheet-head">
         <h2 id="set-sheet-title">Settings</h2>
@@ -405,6 +409,7 @@
 <script src="search.js"></script>
 <script src="ask.js"></script>
 <script src="stats.js"></script>
+<script src="home.js"></script>
 <script src="settings.js"></script>
 <script src="convert.js"></script>
 <script src="voice.js"></script>

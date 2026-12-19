@@ -624,11 +624,17 @@ function openSetSheet(title, html) {
   document.getElementById('set-sheet-title').textContent = title;
   const body = document.getElementById('set-sheet-body');
   body.innerHTML = html;
+  // the white look belongs to the chart sheet of Home only (Pluty v46), every other job is dark
+  document.querySelector('#modal-set .modal-sheet').classList.remove('sheet-white');
   document.getElementById('modal-set').classList.remove('hidden');
   return body;
 }
 function closeSetSheet() {
+  const sheet = document.querySelector('#modal-set .modal-sheet');
+  const fromChart = sheet.classList.contains('sheet-white');
   document.getElementById('modal-set').classList.add('hidden');
+  // the chart sheet hands the focus back to the "i" that opened it
+  if (fromChart) { sheet.classList.remove('sheet-white'); const info = document.getElementById('sc-info'); if (info && !info.classList.contains('hidden')) info.focus(); }
 }
 // The small i next to a label: one short text and a way out.
 function openInfoSheet(title, text) {

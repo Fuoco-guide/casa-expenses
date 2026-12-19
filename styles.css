@@ -286,7 +286,6 @@ button { font-family: inherit; }
 .cat-amount { display: block; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
 .cat-amount.long { font-size: 14px; }
 .cat-amount.zero { color: rgba(255, 255, 255, 0.6); }
-.cat-over { display: block; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
 .category-card .cat-name { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.82); line-height: 1.2; }
 
 .payment-summary {
@@ -1483,7 +1482,6 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 
 /* 27 October 2026, from Pluty: over budget in a soft red, always with the words */
 :root { --over-budget: #FF6B5E; --over-budget-text: #FF7468; }
-.cat-over { color: var(--over-budget-text); }
 .over-badge { display: inline-block; margin-top: 2px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.01em; background: #07162B; color: var(--over-budget-text); }
 .cat-ring .over-badge { background: rgba(255, 255, 255, 0.08); }
 .over-text { color: var(--over-budget-text); font-weight: 700; }
@@ -1594,7 +1592,8 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .sl-cmp { font-size: 14px; margin-top: 2px; }
 .sl-cmp .icon { display: inline-block; vertical-align: -3px; width: 16px; height: 16px; stroke-width: 2.6; }
 .sl-plot { margin-top: 14px; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: 6px; }
-.sl-plot:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 8px; }
+/* batch D (Pluty v47, Uma): the ring sits close and the day numbers move down, so it never crosses them */
+.sl-plot:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 3px; }
 .sl-plot svg { display: block; width: 100%; overflow: visible; }
 .sl-grid { stroke: rgba(255, 255, 255, 0.08); }
 .sl-now { fill: none; stroke: #FFFFFF; stroke-width: 2.6; stroke-linecap: round; }
@@ -1605,7 +1604,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .sl-guide.on { opacity: 1; }
 .sl-dot { fill: #FFFFFF; stroke: #0B2140; stroke-width: 2.5; }
 .sl-dot.today { fill: var(--today); }
-.stats-line .stats-axis.placed { margin: 4px 0 0; padding: 0; }
+.stats-line .stats-axis.placed { margin: 10px 0 0; padding: 0; }
 .sl-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 13px; color: var(--ink-soft); }
 .sl-legend i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; border-radius: 2px; background: #FFFFFF; vertical-align: middle; }
 .sl-legend i.before { height: 0; border-top: 2px dotted rgba(255, 255, 255, 0.6); background: none; border-radius: 0; }
@@ -1622,7 +1621,6 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .sl-pace b { display: block; font-weight: 600; text-wrap: pretty; }
 .sl-pace span { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-soft); }
 /* the currencies it was paid in close the page */
-.stats-paid { margin: 24px 0 0; font-size: 13px; color: var(--ink-soft); text-align: center; text-wrap: balance; }
 /* Stats tiles and the Compared list: whole words, a little smaller where the room is short */
 .stats-tile b.long { font-size: 12px; overflow-wrap: normal; }
 .stats-cmp li > b { hyphens: manual; -webkit-hyphens: manual; overflow-wrap: break-word; }
@@ -1645,3 +1643,162 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   .stats-person { gap: 8px; padding: 10px; }
   .stats-avatar { width: 34px; height: 34px; font-size: 16px; }
 }
+
+/* ---------- batch D (18 December 2026, Pluty v46): the Spent card on Home, in place of the ring ----------
+   Layout A: text left, the month's line on the right from top to bottom, faded in on its
+   left edge. Phones 350 wide or less: layout S2, the chart top right and the figures in a
+   strip under a rule. Drawn by home.js. */
+.spent-card {
+  position: relative; overflow: hidden; margin-top: 16px; padding: 18px 16px 16px;
+  border-radius: 26px; border: 1px solid rgba(255, 255, 255, 0.20);
+  background: linear-gradient(160deg, rgba(11, 37, 80, 0.30), rgba(11, 37, 80, 0.42));
+  display: flex; flex-direction: column;
+}
+.now-row:not(.hidden) + .spent-card { margin-top: 6px; }
+.spent-card.has-chart { min-height: 206px; }
+.sc-text { position: relative; z-index: 1; cursor: pointer; border-radius: 12px; }
+.sc-text:focus-visible, .sc-info:focus-visible span, .sc-chart:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 4px; }
+.spent-card.has-chart .sc-text, .spent-card.has-chart .sc-facts { max-width: 54%; }
+.sc-label { font-size: 14px; color: rgba(255, 255, 255, 0.88); }
+.sc-amount { font-size: 32px; line-height: 1.1; margin-top: 2px; letter-spacing: -0.02em; }
+.sc-amount small { font-size: 18px; }
+.sc-amount.long { font-size: 24px; }
+.sc-amount.long small { font-size: 14px; }
+.sc-dates { margin-top: 4px; font-size: 13px; color: rgba(255, 255, 255, 0.88); }
+.sc-change { display: flex; align-items: center; gap: 6px; margin-top: 8px; white-space: nowrap; font-size: 13px; }
+.sc-change[hidden] { display: none; }
+.sc-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-radius: 999px; background: rgba(11, 37, 80, 0.42); }
+.sc-pill b { font-weight: 600; }
+.sc-pill.down { color: #B8F5D8; }
+.sc-pill.up { color: #FFC9C2; }
+.sc-tri { flex: none; }
+.sc-vs { color: rgba(255, 255, 255, 0.88); }
+.sc-facts { margin-top: auto; padding-top: 14px; display: grid; grid-template-columns: max-content max-content; column-gap: 12px; row-gap: 6px; align-items: baseline; transition: opacity 150ms ease-out; }
+.sc-facts.hidden { display: none; }
+.sc-facts.dim { opacity: 0.32; }
+/* label and value in two shared columns, so the figures stand in one line down (Uma) */
+.sc-fact { display: contents; white-space: nowrap; }
+.sc-k { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.88); white-space: nowrap; }
+.sc-fact b { white-space: nowrap; }
+/* the comparison goes under the pill when it does not fit beside it */
+.sc-change.wrap { display: block; }
+.sc-change.wrap .sc-vs { display: block; margin-top: 4px; }
+.sc-k i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.sc-k i.none { display: none; }
+.sc-fact b { font-size: 16px; font-weight: 600; }
+/* the chart: no card under the text, so the line reads as part of the card */
+.sc-chart {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 46%;
+  touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%); mask-image: linear-gradient(to right, transparent, #000 6%);
+}
+.sc-chart.hidden { display: none; }
+.sc-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sc-chart svg * { vector-effect: non-scaling-stroke; }
+.sc-grid { stroke: rgba(255, 255, 255, 0.09); stroke-width: 1; }
+.sc-prev { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.8; stroke-dasharray: 2 4; stroke-linecap: round; }
+.sc-now { fill: none; stroke: #FFFFFF; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.45)); }
+.sc-drop { stroke: rgba(255, 255, 255, 0.25); stroke-width: 1; }
+.sc-band { display: none; }
+.sc-band.less { fill: rgba(110, 231, 183, 0.55); }
+.sc-band.more { fill: rgba(255, 138, 128, 0.55); }
+.sc-dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #FFFFFF; border: 2px solid #FFFFFF; box-sizing: border-box; pointer-events: none; }
+.sc-dot.today { background: #F2A63B; box-shadow: 0 0 0 5px rgba(242, 166, 59, 0.28); }
+.sc-guide { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: rgba(255, 255, 255, 0.7); pointer-events: none; }
+.sc-sdot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.25); pointer-events: none; }
+.sc-pdot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #0B2550; border: 2px solid rgba(255, 255, 255, 0.8); box-sizing: content-box; pointer-events: none; }
+.sc-date { position: absolute; bottom: 6px; transform: translateX(-50%); padding: 2px 7px; border-radius: 999px; background: #FFFFFF; color: #0B2550; font-size: 12px; font-weight: 800; white-space: nowrap; pointer-events: none; }
+.sc-guide[hidden], .sc-sdot[hidden], .sc-pdot[hidden], .sc-date[hidden] { display: none; }
+/* the "i": 44 for the finger, 20 to see */
+.sc-info { position: absolute; top: 4px; right: 4px; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.sc-info.hidden { display: none; }
+.sc-info span { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #FFFFFF; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #FFFFFF; background: rgba(255, 255, 255, 0.16); box-sizing: border-box; }
+
+/* Layout S2: phones 350 wide or less, and any card whose figures do not fit beside the chart
+   (long Italian or Spanish labels, big figures): the chart top right, the figures in a strip */
+.spent-card.s2.has-chart { min-height: 0; }
+.spent-card.s2.has-chart .sc-chart { bottom: 80px; width: 46%; }
+.spent-card.s2.has-chart .sc-text { max-width: 58%; min-height: 112px; }
+.spent-card.s2.has-chart .sc-facts { max-width: none; }
+.spent-card.s2 .sc-change { display: block; }
+.spent-card.s2 .sc-change .sc-vs { display: block; margin-top: 4px; }
+.spent-card.s2 .sc-facts { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.14); grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.spent-card.s2 .sc-facts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.spent-card.s2 .sc-fact { display: block; min-width: 0; }
+.spent-card.s2 .sc-k { font-size: 13px; gap: 6px; }
+.spent-card.s2 .sc-fact b { display: block; font-size: 17px; margin-top: 2px; }
+@media (max-width: 350px) {
+  .sc-amount { font-size: 26px; }
+  .sc-amount small { font-size: 15px; }
+  .sc-amount.long { font-size: 21px; }
+}
+
+/* the white sheet behind the "i": the answer first, then the chart that draws itself */
+.modal-sheet.sheet-white { background: #FFFFFF; color: #0B2550; }
+.modal-sheet.sheet-white h2 { color: #0B2550; }
+.modal-sheet.sheet-white .modal-handle { background: rgba(11, 37, 80, 0.18); }
+.modal-sheet.sheet-white .sheet-close { background: #EEF3FA; color: #0B2550; border-color: transparent; }
+.modal-sheet.sheet-white .sheet-close:focus-visible { outline: 2px solid #1565D8; outline-offset: 2px; }
+.hs-answer { margin: -4px 0 2px; font-size: 20px; line-height: 1.35; font-weight: 700; }
+.hs-answer.first { font-size: 16px; font-weight: 500; color: rgba(11, 37, 80, 0.74); }
+.hs-answer .less { color: #1A8A5E; }
+.hs-answer .more { color: #C8372D; }
+.hs-chart { border-radius: 18px; background: #F3F7FC; padding: 14px 14px 10px; }
+.hs-plot { position: relative; }
+.hs-plot svg { display: block; overflow: visible; }
+.hs-grid { stroke: rgba(11, 37, 80, 0.08); }
+.hs-prev { fill: none; stroke: rgba(11, 37, 80, 0.62); stroke-width: 2.2; stroke-dasharray: 2 4; stroke-linecap: round; }
+.hs-now { fill: none; stroke: #1565D8; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.hs-band.less { fill: rgba(31, 157, 107, 0.42); }
+.hs-band.more { fill: rgba(200, 55, 45, 0.30); }
+.hs-today { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #F2A63B; border: 2px solid #FFFFFF; box-sizing: border-box; }
+.hs-chip { position: absolute; transform: translateX(-60%); padding: 3px 9px; border-radius: 999px; color: #FFFFFF; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.hs-chip.less { background: #1A8A5E; }
+.hs-chip.more { background: #C8372D; }
+.hs-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: rgba(11, 37, 80, 0.74); }
+.hs-legend span { display: flex; align-items: center; gap: 6px; }
+.hs-legend i { display: inline-block; }
+.hs-legend i.now { width: 18px; height: 3px; border-radius: 2px; background: #1565D8; }
+.hs-legend i.prev { width: 18px; height: 0; border-top: 2.2px dotted rgba(11, 37, 80, 0.62); }
+.hs-legend i.today { width: 10px; height: 10px; border-radius: 50%; background: #F2A63B; }
+.hs-defs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+.hs-defs b { display: block; font-size: 15px; }
+.hs-defs span { font-size: 14px; line-height: 1.4; color: rgba(11, 37, 80, 0.74); }
+.hs-hint { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #F3F7FC; font-size: 14px; font-weight: 600; }
+.hs-hint svg { flex: none; color: #1565D8; }
+.hs-ok { margin-top: 6px; width: 100%; min-height: 50px; border: 0; border-radius: 16px; background: #0B2550; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.hs-ok:focus-visible { outline: 3px solid #1565D8; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hs-now { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hs-draw 900ms ease-out 150ms forwards; }
+  .hs-band, .hs-chip, .hs-today { opacity: 0; animation: hs-fade 300ms ease-out 1000ms forwards; }
+}
+@keyframes hs-draw { to { stroke-dashoffset: 0; } }
+@keyframes hs-fade { to { opacity: 1; } }
+
+/* over budget, tile B: light red with a "+€70" badge on the corner */
+.category-card.over { position: relative; overflow: visible; background: linear-gradient(160deg, rgba(255, 107, 94, 0.34), rgba(255, 107, 94, 0.10)); box-shadow: inset 0 0 0 1px rgba(255, 120, 110, 0.45); }
+.cat-badge { position: absolute; top: -9px; right: 12px; padding: 3px 8px; border-radius: 999px; background: #D63A2F; color: #FFFFFF; font-size: 12px; font-weight: 700; white-space: nowrap; }
+/* ---------- batch D (Pluty v47 and v48): Stats ----------
+   "How you paid" (pick C on the v46 page): a list drawn like "Biggest expenses", rows are not buttons */
+.paid-row { width: 100%; min-height: 64px; padding: 8px 0; display: flex; align-items: center; gap: 12px; }
+.paid-sign { font-size: 18px; font-weight: 700; line-height: 1; }
+.paid-sign.long { font-size: 12px; letter-spacing: -0.02em; }
+.paid-sign.dark { color: #0F2A5F; }
+.stats-paid-list .exp-mark svg { width: 22px; height: 22px; }
+/* Uma: the list closes as its own block before the category tiles, and card and cash start a second set */
+/* v48: the list follows the categories and the people, the section gap above it does the work */
+.stats-paid-list { margin-bottom: 0; }
+/* a long currency name ("Indonesian Rupiah", "Dólar estadounidense") wraps, the share is never cut */
+.stats-paid-list .exp-main b, .stats-paid-list .exp-main small, .stats-paid-list .exp-main small .c { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+.stats-paid-list .exp-main b { line-height: 1.2; }
+@media (max-width: 350px) {
+  .stats-paid-list .exp-main b { font-size: 15px; overflow-wrap: normal; hyphens: auto; -webkit-hyphens: auto; }
+  .stats-paid-list .exp-main small { font-size: 12px; }
+  .stats-paid-list .paid-row { gap: 10px; }
+  .stats-paid-list .exp-main { padding-right: 6px; }
+}
+.stats-paid-list .exp-row.paid-set { margin-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.18); padding-top: 8px; }
+/* the note under bars drawn shorter */
+.stats-cut-note { margin: 8px 4px 0; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
