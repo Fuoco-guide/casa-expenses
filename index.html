@@ -18,7 +18,7 @@
 
   <section id="view-dashboard" class="view">
     <header class="topbar topbar-dash">
-      <button class="wbtn round letter-btn" id="btn-settings" aria-label="Profile"><span class="profile-initial"></span></button>
+      <button class="wbtn round letter-btn" id="btn-settings" aria-label="Settings"><span class="profile-initial"></span></button>
       <div class="month-nav wbtn period-nav">
         <button type="button" class="nav-arrow period-prev" aria-label="Earlier"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
         <button type="button" class="stats-label-btn" aria-label="Choose dates"><span class="period-label">October</span><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
@@ -51,7 +51,7 @@
       </div>
     </div>
     <header class="topbar topbar-dash">
-      <button class="wbtn round letter-btn" aria-label="Profile"><span class="profile-initial"></span></button>
+      <button class="wbtn round letter-btn" aria-label="Settings"><span class="profile-initial"></span></button>
       <div class="month-nav wbtn period-nav">
         <button type="button" class="nav-arrow period-prev" aria-label="Earlier"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
         <button type="button" class="stats-label-btn" aria-label="Choose dates"><span class="period-label">October</span><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
@@ -78,11 +78,11 @@
 
   <section id="view-category" class="view hidden">
     <header class="topbar">
-      <button class="icon-btn" id="btn-back" aria-label="Back to dashboard">
+      <button class="wbtn round" id="btn-back" aria-label="Back to Home">
         <svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
       <h1 id="category-title">Category</h1>
-      <button class="currency-pill" id="currency-pill-category" aria-label="Show amounts in another currency">€ EUR</button>
+      <button class="currency-pill wbtn round" id="currency-pill-category" aria-label="Show amounts in another currency">€ EUR</button>
     </header>
 
     <div id="category-wheel" class="category-wheel-wrap"></div>
@@ -93,7 +93,7 @@
 
   <section id="view-analysis" class="view hidden">
     <header class="topbar topbar-dash">
-      <button class="wbtn round letter-btn" aria-label="Profile"><span class="profile-initial"></span></button>
+      <button class="wbtn round letter-btn" aria-label="Settings"><span class="profile-initial"></span></button>
       <div class="month-nav wbtn period-nav">
         <button type="button" class="nav-arrow period-prev" aria-label="Earlier"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
         <button type="button" class="stats-label-btn" aria-label="Choose dates"><span class="period-label">October</span><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
@@ -117,24 +117,16 @@
   <section id="view-profile" class="view hidden">
     <header class="topbar">
       <button class="wbtn round" id="profile-back" aria-label="Back"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h1 class="profile-title">Profile</h1>
-      <span class="topbar-gap"></span>
-    </header>
-    <div id="profile-content"></div>
-  </section>
-
-  <section id="view-tools" class="view hidden">
-    <header class="topbar">
-      <button class="wbtn round" id="tools-back" aria-label="Back to Profile"><svg viewBox="0 0 24 24" class="icon"><path d="M15 6l-6 6 6 6"/></svg></button>
       <h1 class="profile-title">Settings</h1>
       <span class="topbar-gap"></span>
     </header>
+    <div id="profile-content"></div>
     <div id="settings-content"></div>
   </section>
 
   <section id="view-convert" class="view hidden">
     <header class="topbar">
-      <button class="wbtn round letter-btn" aria-label="Profile"><span class="profile-initial"></span></button>
+      <button class="wbtn round letter-btn" aria-label="Settings"><span class="profile-initial"></span></button>
       <h1 class="set-title">Convert</h1>
       <span class="topbar-gap"></span>
     </header>

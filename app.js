@@ -7,7 +7,6 @@ const COLORS = {
   spent: '#5CC8FF',
   over: '#FF6B5E',
 };
-const OVER_BADGE = '<span class="over-badge">Over budget</span>';
 // Where the budgets saved before budgets belonged to a month are kept: before every real month.
 const BUDGET_START = '0000-00';
 
@@ -559,7 +558,7 @@ function renderExchangeRateDisplay() {
   el.classList.toggle('hidden', codes.length === 0);
   if (!codes.length) { el.innerHTML = ''; return; }
   el.innerHTML = `
-    <div>${codes.map(code => `<div class="rate-text">1 ${currencyMark(mainCurrency())} = ${rateFor(code) ? rateText(rateFor(code), code) : code + ' has no rate yet'}<span class="rate-updated">${rateAgeText(code)}</span></div>`).join('')}</div>
+    <div>${codes.map(code => `<div class="rate-text">1 ${currencyMark(mainCurrency())} = ${rateFor(code) ? rateText(rateFor(code), code) : code + ' has no rate yet'}${rateFor(code) ? `<span class="rate-updated">${rateAgeText(code)}</span>` : ''}</div>`).join('')}</div>
     <button type="button" class="icon-btn" id="btn-refresh-rate" aria-label="Refresh exchange rate">
       <svg viewBox="0 0 24 24" class="icon"><path d="M4 4v5h5M20 20v-5h-5M4.6 9a8 8 0 0114-4.4M19.4 15a8 8 0 01-14 4.4"/></svg>
     </button>
@@ -1115,54 +1114,6 @@ function renderLoans() {
   }
 }
 
-function ringSVG(size, stroke, spent, budget, palette = COLORS) {
-  const r = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * r;
-  const pct = budget > 0 ? Math.min(spent / budget, 1) : (spent > 0 ? 1 : 0);
-  const overFraction = budget > 0 ? Math.max(0, (spent - budget) / budget) : 0;
-  const isOver = budget > 0 && spent > budget;
-  const spentLen = circumference * pct;
-  const spentColor = isOver ? palette.over : palette.spent;
-  const cx = size / 2, cy = size / 2;
-
-  let overflowRing = '';
-  if (isOver) {
-    const r2 = r + stroke * 0.85;
-    const c2 = 2 * Math.PI * r2;
-    const overLen = c2 * Math.min(overFraction, 1);
-    overflowRing = `<circle cx="${cx}" cy="${cy}" r="${r2}" stroke="${palette.over}" stroke-width="${(stroke * 0.4).toFixed(1)}" fill="none" stroke-linecap="round" stroke-dasharray="${overLen.toFixed(1)} ${c2.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})" opacity="0.5"/>`;
-  }
-
-  const spentArc = spentLen > 0
-    ? `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${spentColor}" stroke-width="${stroke}" fill="none" stroke-linecap="round" stroke-dasharray="${spentLen.toFixed(1)} ${circumference.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`
-    : '';
-
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    <circle cx="${cx}" cy="${cy}" r="${r}" stroke="${palette.track}" stroke-width="${stroke}" fill="none"/>
-    ${spentArc}
-    ${overflowRing}
-  </svg>`;
-}
-function ringHTML(size, stroke, spent, budget, centerHTML, palette = COLORS) {
-  return `<div class="ring" style="width:${size}px;height:${size}px;">
-    ${ringSVG(size, stroke, spent, budget, palette)}
-    <div class="ring-center" style="width:${size}px;height:${size}px;">${centerHTML}</div>
-  </div>`;
-}
-function ringCenterHTML(spent, budget, size) {
-  const isOver = budget > 0 && spent > budget;
-  const amountSize = Math.round(size * 0.145);
-  const subSize = Math.round(size * 0.065);
-  let sub;
-  if (isOver) sub = `${displayAmount(spent - budget)} over budget`;
-  else if (budget > 0) sub = `spent of ${displayAmount(budget)}`;
-  else sub = 'spent this month';
-  return `
-    <div class="ring-amount" style="font-size:${amountSize}px;">${displayAmount(spent)}</div>
-    <div class="ring-sub" style="font-size:${subSize}px;">${sub}</div>
-  `;
-}
-
 // One look everywhere (from Pluty v44 and v45): a solid white icon on the category's colour.
 // A category made in Settings, or a built in one given another icon there, carries its own.
 function categoryArtHTML(cat) {
@@ -1190,13 +1141,14 @@ function isoFromParts(year, month, day) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-const VIEWS = ['dashboard', 'expenses', 'category', 'analysis', 'loans', 'tools', 'profile', 'convert'];
+const VIEWS = ['dashboard', 'expenses', 'category', 'analysis', 'loans', 'profile', 'convert'];
 // which tab stays lit for a screen that is not itself a tab
 const TAB_OF = { category: 'dashboard' };
 // The Profile opens from the letter on every tab (Pluty v42, 18 December 2026). Its back arrow
-// returns to that tab, and the tab stays lit on the Profile, Settings and Between us.
+// returns to that tab, and the tab stays lit on Settings and Loans. Since batch E (Pluty) the
+// person and every setting are one screen, the Settings screen, so the old view "tools" is gone.
 const TABS = ['dashboard', 'expenses', 'analysis', 'convert'];
-const FROM_PROFILE = ['profile', 'tools', 'loans'];
+const FROM_PROFILE = ['profile', 'loans'];
 function showView(name) {
   if (name === 'profile' && TABS.includes(state.view)) state.profileFrom = state.view;
   state.view = name;
@@ -1231,7 +1183,6 @@ function renderCurrentView() {
   else if (state.view === 'category') renderCategoryView();
   else if (state.view === 'analysis') renderAnalysis();
   else if (state.view === 'loans') renderLoans();
-  else if (state.view === 'tools') renderSettings();
   else if (state.view === 'convert') renderConvert();
   else if (state.view === 'profile') renderProfile();
 }
@@ -1239,14 +1190,6 @@ function openCategory(catId) {
   state.category = catId;
   showView('category');
   renderCategoryView();
-}
-
-// The line inside a ring: "spent in November", "spent this week" with its dates under it.
-function periodSub(frame) {
-  if (frame.period === 'month') return `spent in ${monthLabelShort(frame.start.slice(0, 7))}`;
-  const low = (text) => text.charAt(0).toLowerCase() + text.slice(1);
-  const dates = low(periodDates(frame));
-  return escapeHTML(low(frame.cap)) + (dates ? `<small class="dial-note">${escapeHTML(dates)}</small>` : '');
 }
 
 function renderDashboard() {
@@ -1382,12 +1325,14 @@ function renderExpenses() {
   const all = expensesByDay(frame);
   const total = all.reduce((sum, d) => sum + d.total, 0);
   const count = all.reduce((n, d) => n + d.items.length, 0);
-  const amount = displayAmount(total);
-  document.getElementById('exp-hero').innerHTML = `
-    <div class="exp-cap">${escapeHTML(cap)}${dates ? `<small class="exp-dates">${escapeHTML(dates)}</small>` : ''}</div>
-    <div class="exp-amount ${amount.length > 9 ? 'long' : ''}">${splitAmountHTML(amount)}</div>
-    <span class="exp-pill">${count === 1 ? '1 expense' : `${count} expenses`}</span>
-  `;
+  const amount = displayAmount(total, 13);
+  // Pluty v49: the same top card as "Spent" on Home (style audit of 17 Dec, batch E)
+  document.getElementById('exp-hero').innerHTML = `<div class="hero-card">
+    <div class="sc-label">${escapeHTML(cap)}</div>
+    <div class="dial-amount sc-amount ${amountSize(amount)}">${splitAmountHTML(amount)}</div>
+    ${dates ? `<div class="sc-dates">${escapeHTML(dates)}</div>` : ''}
+    <div class="sc-change"><span class="sc-pill">${count === 1 ? '1 expense' : `${count} expenses`}</span></div>
+  </div>`;
   renderExpenseFilters();
 
   const holder = document.getElementById('expenses-days');
@@ -1543,31 +1488,41 @@ function renderCategoryView() {
   const facts = budgetFacts(cat.id);
   const budget = inMonth && facts ? facts.budget : 0;
   const isOver = budget > 0 && spent > budget;
-  const amount = displayAmount(spent);
+  const amount = displayAmount(spent, 13);
   const month = inMonth ? monthLabelShort(periodMonth()) : '';
 
-  let sub = periodSub(frame);
-  if (isOver) sub = `of ${displayAmount(budget)}`;
-  else if (budget > 0) sub = `${Math.round((spent / budget) * 100)}% of ${displayAmount(budget)}`;
-  const wheel = document.getElementById('category-wheel');
-  wheel.innerHTML = `<div class="ring cat-ring" style="width:188px;height:188px;">
-    ${ringSVG(188, 13, inMonth ? spent : 0, budget, { ...COLORS, spent: categoryTone(cat) })}
-    <div class="dial-in">
-      <div class="dial-amount ${amount.length > 8 ? 'long' : ''}">${splitAmountHTML(amount)}</div>
-      <div class="dial-sub">${sub}</div>
-      ${isOver ? OVER_BADGE : ''}
-    </div>
-  </div>`;
-  wheel.setAttribute('role', 'img');
-  wheel.setAttribute('aria-label', `${cat.label}, ${amount}, ${isOver ? 'over budget, ' : ''}${sub.replace('<small class="dial-note">', ', ').replace('</small>', '')}`);
-
+  // Pluty v49: a card like "Spent" on Home in place of the ring (batch E): label, figure,
+  // the budget line and badge of the Home tile, and the Home dot legend
+  const cap = inMonth ? `Spent in ${month}` : frame.cap;
+  const dates = periodDates(frame);
+  let sub = dates ? escapeHTML(dates) : '';
+  if (isOver) sub = `of ${displayAmount(budget, 10)}`;
+  else if (budget > 0) sub = `${Math.round((spent / budget) * 100)}% of ${displayAmount(budget, 11)}`;
+  const overBy = spent - budget;
+  const badge = isOver ? (state.displayCurrency === mainCurrency() && Math.abs(overBy - Math.round(overBy)) < 0.005 ? wholeAmount(overBy) : displayAmount(overBy, narrowPhone() ? 7 : 9)) : '';
   const cardTotal = totalFor(list.filter(e => e.payment === 'card'));
   const cashTotal = totalFor(list.filter(e => e.payment === 'cash'));
-  document.getElementById('category-facts').innerHTML = `
-    ${facts ? `<div><span>${facts.label}</span><strong>${displayAmount(Math.abs(facts.left))}</strong></div>` : ''}
-    <div><span>Card</span><strong>${displayAmount(cardTotal)}</strong></div>
-    <div><span>Cash</span><strong>${displayAmount(cashTotal)}</strong></div>
-  `;
+  const rows = [];
+  if (facts) {
+    const dot = facts.unused ? '' : facts.over ? HOME_COLORS.over : HOME_COLORS.left;
+    rows.push(homeFactHTML(facts.label, facts.unused ? displayAmount(facts.budget, 10) : displayAmount(Math.abs(facts.left), 10), dot, facts.over ? HOME_COLORS.overText : ''));
+  }
+  rows.push(homeFactHTML('Card', displayAmount(cardTotal, 10), PAID_CARD));
+  rows.push(homeFactHTML('Cash', displayAmount(cashTotal, 10), PAID_CASH));
+  const wheel = document.getElementById('category-wheel');
+  wheel.removeAttribute('role');
+  wheel.removeAttribute('aria-label');
+  wheel.innerHTML = `<div class="hero-card cat-hero">
+    <div class="sc-label">${escapeHTML(cap)}</div>
+    <div class="dial-amount sc-amount ${amountSize(amount)}">${splitAmountHTML(amount)}</div>
+    ${sub ? `<div class="sc-dates">${sub}</div>` : ''}
+    ${budget > 0 ? `<span class="hero-bar${isOver ? ' over' : ''}" aria-hidden="true"><i style="width:${Math.round(Math.min(spent / budget, 1) * 100)}%;${isOver ? '' : `background:${categoryTone(cat)}`}"></i></span>` : ''}
+    ${isOver ? `<span class="cat-badge" aria-hidden="true">+${badge}</span>` : ''}
+    <div class="sc-facts">${rows.join('')}</div>
+  </div>`;
+  const factsBox = document.getElementById('category-facts');
+  factsBox.innerHTML = '';
+  factsBox.classList.add('hidden');
 
   const holder = document.getElementById('category-days');
   holder.innerHTML = '';
@@ -2177,7 +2132,6 @@ function finishInit() {
   document.querySelectorAll('.letter-btn, #btn-settings').forEach(btn => btn.addEventListener('click', () => { showView('profile'); renderProfile(); }));
   document.getElementById('profile-back').addEventListener('click', () => { showView(state.profileFrom || 'dashboard'); renderCurrentView(); });
   // optional: an older cached index.html has no back button here, and must not stop the start
-  document.getElementById('tools-back')?.addEventListener('click', () => { showView('profile'); renderProfile(); });
   document.getElementById('btn-close-budgets').addEventListener('click', () => document.getElementById('modal-budgets').classList.add('hidden'));
 
   wireSpentCard();
@@ -2212,7 +2166,7 @@ function finishInit() {
   wireHelp();
   wireSetSheet();
   wireExpenses();
-  document.getElementById('loans-back').addEventListener('click', () => { showView(state.loansFrom || 'tools'); renderCurrentView(); });
+  document.getElementById('loans-back').addEventListener('click', () => { showView('profile'); renderCurrentView(); });
 
   // An iPhone home screen app resumes without reloading, so "today" can go stale
   // overnight. When the app comes back on a new day, draw the screen again, and

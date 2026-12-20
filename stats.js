@@ -676,7 +676,9 @@ function renderAnalysis() {
   let html = (inPeriod.length ? statsHeadline(frame, shared, sel) : '') + statsWheelHTML(cats, total, frame);
   // the budget of the month, or of the chosen category, also when nothing was spent in the period
   const facts = budgetFacts(sel);
-  if (facts) html += `<div class="facts stats-budget">${facts.unused ? '' : `<div><span>${facts.label}</span><strong class="${facts.over ? 'over' : ''}">${displayAmount(Math.abs(facts.left))}</strong></div>`}<div><span>${(state.statsPeriod === 'month' ? 'Budget' : 'Monthly budget') + (facts.partial ? ` on ${escapeHTML(budgetScopeName(periodMonth()))}` : '')}</span><strong>${displayAmount(facts.budget)}</strong></div></div>`;
+  // Pluty v49: the Home dot legend in place of centred figures with lines between them
+  const dot = (c) => `<i style="background:${c}"></i>`;
+  if (facts) html += `<div class="facts legend stats-budget">${facts.unused ? '' : `<div><span>${dot(facts.over ? HOME_COLORS.over : HOME_COLORS.left)}${facts.label}</span><strong class="${facts.over ? 'over' : ''}">${displayAmount(Math.abs(facts.left))}</strong></div>`}<div><span>${dot(HOME_COLORS.avg)}${(state.statsPeriod === 'month' ? 'Budget' : 'Monthly budget') + (facts.partial ? ` on ${escapeHTML(budgetScopeName(periodMonth()))}` : '')}</span><strong>${displayAmount(facts.budget)}</strong></div></div>`;
   if (!inPeriod.length) {
     box.innerHTML = html + `<p class="exp-empty">${shared.length ? (state.statsPeriod === 'month' ? `No expenses for the house in ${frame.current ? monthLabel(periodMonth()) + ' yet. Tap + to add one' : monthLabelShort(periodMonth())}.` : 'No expenses for the house in this period.') : 'Your first expense shows up here.'}</p>`;
     wireStatsScreen(cats, total, frame);
@@ -698,14 +700,32 @@ function renderAnalysis() {
   if (lines.length) html += `<div class="stats-lines">${lines.join('')}</div>`;
   // Year (Pluty v45): the average month, the month with most and the one with least
   const year = frame.period === 'year' ? statsYearFacts(inPeriod, scope) : null;
-  if (year) html += `<div class="facts stats-year">
-      <div><span>Average, ${escapeHTML(year.from)} to ${escapeHTML(year.to)}</span><strong>${displayAmount(year.average, 9)}</strong></div>
-      <div><span>Highest, ${escapeHTML(year.most.name)}</span><strong>${displayAmount(year.most.total, 9)}</strong></div>
-      <div><span>Lowest, ${escapeHTML(year.least.name)}</span><strong>${displayAmount(year.least.total, 9)}</strong></div>
+  if (year) html += `<div class="facts legend stats-year">
+      <div><span>${dot(HOME_COLORS.avg)}Monthly average, ${escapeHTML(year.from)} to ${escapeHTML(year.to)}</span><strong>${displayAmount(year.average, 9)}</strong></div>
+      <div><span>${dot(HOME_COLORS.avg)}Highest, ${escapeHTML(year.most.name)}</span><strong>${displayAmount(year.most.total, 9)}</strong></div>
+      <div><span>${dot(HOME_COLORS.avg)}Lowest, ${escapeHTML(year.least.name)}</span><strong>${displayAmount(year.least.total, 9)}</strong></div>
     </div>`;
 
-  html += `<div class="tiles stats-tiles">${cats.map(({ cat, total: v }) =>
-    `<button type="button" class="tile stats-tile${sel === cat.id ? ' active' : ''}" data-cat="${cat.id}" aria-pressed="${sel === cat.id}"><span class="tile-mark" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span><strong>${displayAmount(v, 9)}</strong><b${hasLongWord(cat.label) ? ' class="long"' : ''}>${escapeHTML(cat.label)}</b></button>`).join('')}</div>`;
+  // Pluty v49: the Home tile (2 across, mark on the left, budget line in Month), still a button
+  // that picks the category (batch E)
+  const tileMonth = state.statsPeriod === 'month';
+  const anyTileBudget = tileMonth && cats.some(({ cat }) => budgetFor(cat.id, periodMonth()) > 0);
+  html += `<div class="category-grid stats-tiles">${cats.map(({ cat, total: v }) => {
+    const budget = tileMonth ? budgetFor(cat.id, periodMonth()) : 0;
+    const over = budget > 0 && v > budget;
+    const amount = displayAmount(v, 10);
+    const overBy = v - budget;
+    const badge = over ? (state.displayCurrency === mainCurrency() && Math.abs(overBy - Math.round(overBy)) < 0.005 ? wholeAmount(overBy) : displayAmount(overBy, narrowPhone() ? 7 : 9)) : '';
+    return `<button type="button" class="category-card stats-tile${over ? ' over' : ''}${sel === cat.id ? ' active' : ''}" data-cat="${cat.id}" data-over="${over ? escapeHTML(displayAmount(overBy)) : ''}" aria-pressed="${sel === cat.id}">
+      <span class="cat-mini" style="background:${categoryTone(cat)}">${categoryArtHTML(cat)}</span>
+      <span class="cat-text">
+        <span class="cat-amount ${amount.length > 8 ? 'long' : ''}">${amount}</span>
+        <span class="cat-name${cat.label.length > 11 ? ' long' : ''}">${escapeHTML(cat.label)}</span>
+        ${budget > 0 ? `<span class="cat-bar${over ? ' over' : ''}" aria-hidden="true"><i style="width:${Math.round(Math.min(v / budget, 1) * 100)}%;${over ? '' : `background:${categoryTone(cat)}`}"></i></span>` : (anyTileBudget ? '<span class="cat-bar none" aria-hidden="true"></span>' : '')}
+      </span>
+      ${over ? `<span class="cat-badge" aria-hidden="true">+${badge}</span>` : ''}
+    </button>`;
+  }).join('')}</div>`;
 
   // one small panel per person, only when two people use the app
   if (PEOPLE.length > 1) {
@@ -784,7 +804,7 @@ function wireStatsScreen(cats, total, frame) {
   const pick = (id) => { state.statsSel = state.statsSel === id ? null : id; renderAnalysis(); };
   document.querySelectorAll('#analysis-content [data-cat]').forEach(el => {
     const entry = cats.find(x => x.cat.id === el.dataset.cat);
-    if (entry && el.tagName === 'BUTTON') el.setAttribute('aria-label', `${entry.cat.label}, ${displayAmount(entry.total)}, ${Math.round((entry.total / total) * 100)}%`);
+    if (entry && el.tagName === 'BUTTON') el.setAttribute('aria-label', `${entry.cat.label}, ${displayAmount(entry.total)}, ${Math.round((entry.total / total) * 100)}%${el.dataset.over ? `, ${el.dataset.over} over` : ''}`);
     el.addEventListener('click', () => pick(el.dataset.cat));
   });
   const centre = document.getElementById('stats-centre');

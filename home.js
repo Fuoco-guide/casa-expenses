@@ -204,7 +204,8 @@ function homeScrub(d) {
     const at = homeDiffAt(m, day);
     const base = `${homeShort(m.dates[day - 1])}: ${displayAmount(m.sum[day])}`;
     if (!at) return base;
-    if (Math.abs(at.diff) < 0.005) return `${base}, ${fill('Same as {date}', { date: homeShort(at.prevIso) })}`;
+    // spoken like the lines around it: "the same as by 9 Nov" (Nora, batch D)
+    if (Math.abs(at.diff) < 0.005) return `${base}, ${fill('the same as by {date}', { date: homeShort(at.prevIso) })}`;
     return `${base}, ${fill(at.diff > 0 ? '{amount} more than by {date}' : '{amount} less than by {date}', { amount: displayAmount(Math.abs(at.diff)), date: homeShort(at.prevIso) })}`;
   };
   if (d === null || d === m.upto && homeScrubDay === null) {

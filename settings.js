@@ -384,7 +384,6 @@ async function saveBackupFile() {
   if (!(await handOverFile(`casa-backup-${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json'))) return;
   DATA.lastBackupAt = backup.savedAt;
   saveData();
-  if (state.view === 'tools') renderSettings();
   if (state.view === 'profile') renderProfile();
   showToast('Backup file ready');
 }
@@ -449,7 +448,7 @@ function renderSettings() {
   const canAddCategory = CATEGORIES.length < MAX_CATEGORIES;
 
   box.innerHTML = `
-    <h2 class="set-group first">Your money</h2>
+    <h2 class="set-group">Your money</h2>
     <section class="set-card">
       <div class="set-head"><b>Categories</b><span>${CATEGORIES.length} of ${MAX_CATEGORIES}</span></div>
       <div class="set-marks" id="set-marks">${marks}</div>
@@ -474,12 +473,12 @@ function renderSettings() {
     </section>
     ${travel.length ? `<section class="set-card">
       <div class="set-head"><b>Exchange rate</b><button type="button" class="set-btn quiet" id="set-rate">Update</button></div>
-      ${travel.map(code => `<div class="set-big">1 ${escapeHTML(currencyMark(mainCurrency()))} = ${rateFor(code) ? escapeHTML(rateText(rateFor(code), code)) : `${code}, no rate yet`}<small>${escapeHTML(rateAgeText(code))}</small></div>`).join('')}
+      ${travel.map(code => `<div class="set-big">${rateFor(code) ? `1 ${escapeHTML(currencyMark(mainCurrency()))} = ${escapeHTML(rateText(rateFor(code), code))}` : `${code}, no rate yet`}${rateFor(code) ? `<small>${escapeHTML(rateAgeText(code))}</small>` : ''}</div>`).join('')}
     </section>` : ''}
 
     <h2 class="set-group">People</h2>
     <section class="set-card">
-      <div class="set-head"><b>People</b><button type="button" class="set-btn quiet" id="set-people">Edit</button></div>
+      <div class="set-head"><b>Who uses it</b><button type="button" class="set-btn quiet" id="set-people">Edit</button></div>
       <div class="set-people">${PEOPLE.map(p => `<span class="set-avatar"${avatarTone(p)} aria-hidden="true">${escapeHTML(p.label.charAt(0))}</span>`).join('')}<span class="set-names">${escapeHTML(listWords(PEOPLE.map(p => p.label)))}</span></div>
       <div class="set-acts">${PEOPLE.length < MAX_PEOPLE ? `<button type="button" class="set-btn" id="set-person-add">${SET_PLUS}Add a person</button>` : ''}<button type="button" class="set-btn quiet" id="set-loans">Loans</button></div>
     </section>
@@ -501,6 +500,11 @@ function renderSettings() {
       <button type="button" class="set-btn quiet" id="set-write"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg>Write to us</button>
       <button type="button" class="set-btn quiet" id="set-problem"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/></svg>Report a problem</button>
     </div>
+    <h2 class="set-group">About</h2>
+    <div class="set-list pro-list">
+      <button type="button" class="set-row" id="set-privacy"><b>Privacy</b><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <div class="set-row static"><b>Version</b><span class="pro-value">${APP_VERSION}</span></div>
+    </div>
     <p class="set-note rate-credit"><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></p>
     <p class="set-note rate-credit icon-credit"><a href="https://fontawesome.com/license/free" target="_blank" rel="noopener">Icons by Font Awesome, CC BY 4.0</a></p>
   `;
@@ -516,18 +520,22 @@ function renderSettings() {
   on('set-info-other', () => openInfoSheet('Other currencies', `Enter an expense in another currency. It is added to your totals in your main currency. Up to ${MAX_TRAVEL_CURRENCIES}.`));
   on('set-person-add', () => openPeopleSheet(true));
   on('set-people', () => openPeopleSheet(false));
-  on('set-loans', () => { state.loansFrom = 'tools'; showView('loans'); renderLoans(); });
+  on('set-loans', () => { showView('loans'); renderLoans(); });
   on('set-csv', exportExpensesCsv);
   on('set-backup', saveBackupFile);
   on('set-write', () => openHelp('question'));
   on('set-problem', () => openHelp('problem'));
+  on('set-privacy', () => {
+    openSetSheet('Privacy', `${privacyText().map(line => `<p class="set-info-text">${escapeHTML(line)}</p>`).join('')}<button type="button" class="set-btn wide" id="set-info-ok">Got it</button>`);
+    document.getElementById('set-info-ok').addEventListener('click', closeSetSheet);
+  });
   on('set-rate', async () => {
     // refreshExchangeRate keeps the saved rates when the phone is offline, so say which happened
     const stamps = () => travelCurrencies().map(rateStamp).join('|');
     const before = stamps();
     showToast('Checking latest rate…');
     await refreshExchangeRate();
-    if (state.view === 'tools') renderSettings();
+    if (state.view === 'profile') renderSettings();
     showToast(stamps() !== before ? 'Exchange rate updated' : 'No connection. Rate kept as it was.');
   });
 }
@@ -564,11 +572,10 @@ function privacyText() {
   lines.push('The app has no ads and collects nothing about how you use it.');
   return lines;
 }
+// Since batch E (Pluty, 20 December 2026) the letter opens one screen: the person on top
+// (big letter, name, colour), then every setting under it.
 function renderProfile() {
   const me = profileOwner();
-  const others = PEOPLE.filter(p => !p.orphan);
-  const chevron = '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-  const row = (id, label, value = '') => `<button type="button" class="set-row" id="${id}"><b>${label}</b>${value ? `<span class="pro-value">${escapeHTML(value)}</span>` : ''}${chevron}</button>`;
   const tone = me.tone || PROFILE_TONES[0];
   document.getElementById('profile-content').innerHTML = `
     <div class="pro-hero">
@@ -577,28 +584,16 @@ function renderProfile() {
       <button type="button" class="pro-link" id="pro-name">Change name</button>
       <div class="pro-tones" role="group" aria-label="Colour of your letter">${PROFILE_TONES.map((t, i) => `<button type="button" class="pro-tone${t === tone ? ' on' : ''}" data-tone="${t}" aria-label="${PROFILE_TONE_NAMES[i]}" aria-pressed="${t === tone}"><i style="background:${t}"></i></button>`).join('')}</div>
     </div>
-    <div class="set-list pro-list">${row('pro-settings', 'Settings')}</div>
-    <div class="set-list pro-list">${row('pro-people', 'People', others.length > 1 ? listWords(others.map(p => p.label)) : 'Just me')}${row('pro-loans', 'Loans')}</div>
-    <div class="set-list pro-list">${row('pro-backup', 'Save a backup', backupAgeText(DATA.lastBackupAt))}${row('pro-csv', 'Export a spreadsheet')}</div>
-    <div class="set-list pro-list">${row('pro-write', 'Write to us')}${row('pro-problem', 'Report a problem')}${row('pro-privacy', 'Privacy')}
-      <div class="set-row static"><b>Version</b><span class="pro-value">${APP_VERSION}</span></div></div>
   `;
-  const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
-  on('pro-name', openNameSheet);
-  on('pro-settings', () => { showView('tools'); renderSettings(); window.scrollTo(0, 0); });
-  on('pro-people', () => openPeopleSheet(false));
-  on('pro-loans', () => { state.loansFrom = 'profile'; showView('loans'); renderLoans(); });
-  on('pro-backup', saveBackupFile);
-  on('pro-csv', exportExpensesCsv);
-  on('pro-write', () => openHelp('question'));
-  on('pro-problem', () => openHelp('problem'));
-  on('pro-privacy', () => {
-    openSetSheet('Privacy', `${privacyText().map(line => `<p class="set-info-text">${escapeHTML(line)}</p>`).join('')}<button type="button" class="set-btn wide" id="set-info-ok">Got it</button>`);
-    document.getElementById('set-info-ok').addEventListener('click', closeSetSheet);
-  });
+  document.getElementById('pro-name').addEventListener('click', openNameSheet);
   document.querySelectorAll('#profile-content .pro-tone').forEach(btn => btn.addEventListener('click', () => {
     saveSettings({ people: peopleWith(me.id, { tone: btn.dataset.tone }) });
   }));
+  // an older cached index.html keeps the settings in their own hidden screen: bring them here
+  const box = document.getElementById('settings-content');
+  const view = document.getElementById('view-profile');
+  if (box && view && !view.contains(box)) view.appendChild(box);
+  renderSettings();
 }
 function openNameSheet() {
   const me = profileOwner();
@@ -825,7 +820,7 @@ function openCurrenciesSheet(search) {
     </div>
     <p class="set-note">Your totals, budgets and Stats are shown in this currency.</p>
     <div class="field-label">Other currencies, up to ${MAX_TRAVEL_CURRENCIES}
-      <div class="set-list">${travel.length ? travel.map(code => `<div class="set-row static"><b class="code">${code}</b><span class="grow">${escapeHTML(currencyName(code))}<small>1 ${escapeHTML(currencyMark(mainCurrency()))} = ${rateFor(code) ? escapeHTML(rateText(rateFor(code), code)) : 'no rate yet'} · ${escapeHTML(rateAgeText(code).replace(/^updated /, ''))}</small></span><button type="button" class="set-btn quiet small" data-remove="${code}">Remove</button></div>`).join('') : '<p class="set-note">None. The app shows the main currency only.</p>'}</div>
+      <div class="set-list">${travel.length ? travel.map(code => `<div class="set-row static"><b class="code">${code}</b><span class="grow">${escapeHTML(currencyName(code))}<small>${rateFor(code) ? `1 ${escapeHTML(currencyMark(mainCurrency()))} = ${escapeHTML(rateText(rateFor(code), code))} · ${escapeHTML(rateAgeText(code).replace(/^updated /, ''))}` : 'No rate yet'}</small></span><button type="button" class="set-btn quiet small" data-remove="${code}">Remove</button></div>`).join('') : '<p class="set-note">None. The app shows the main currency only.</p>'}</div>
     </div>
     ${full ? `<p class="set-note">Remove one to add another.</p>` : `
     <div class="field-label">Add a currency
@@ -873,7 +868,7 @@ async function addTravelCurrency(code, typedRate) {
   saveSettings({ currencies: travel.concat([code]), manualRates });
   if (!typedRate) await refreshExchangeRate();
   showToast(rateFor(code) ? `${code} added` : `${code} added. It needs a connection once, to get its rate.`);
-  if (state.view === 'tools') renderSettings();
+  if (state.view === 'profile') renderSettings();
   openCurrenciesSheet();
 }
 
@@ -921,7 +916,7 @@ function changeMainCurrency(code, rate) {
   state.displayCurrency = code;
   DATA.lastCurrency = code;
   saveSettings({ main: code, bridges, currencies: others, manualRates });
-  refreshExchangeRate().then(() => { if (state.view === 'tools') renderSettings(); });
+  refreshExchangeRate().then(() => { if (state.view === 'profile') renderSettings(); });
   return true;
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'casa-expenses-v43';
+const CACHE_NAME = 'casa-expenses-v44';
 const STATIC_ASSETS = [
   './fonts/SchibstedGrotesk-Variable.woff2',
   './icons/icon-180.png',

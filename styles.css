@@ -1130,11 +1130,6 @@ input[type="text"], input[type="number"], input[type="date"], .toggle-group { bo
 
 /* category screen, 12 October 2026: same shape as the Expenses tab */
 #view-category .category-wheel-wrap { padding: 18px 0 0; }
-.cat-ring .dial-in { padding: 0 20px; }
-.cat-ring .dial-amount { font-size: 32px; }
-.cat-ring .dial-amount small { font-size: 17px; }
-.cat-ring .dial-amount.long { font-size: 25px; }
-.cat-ring .dial-amount.long small { font-size: 14px; }
 #category-facts { margin-bottom: 4px; }
 
 /* Stats tab, 12 October 2026: the wheel leads, a tap turns the screen to one category */
@@ -1482,8 +1477,6 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 
 /* 27 October 2026, from Pluty: over budget in a soft red, always with the words */
 :root { --over-budget: #FF6B5E; --over-budget-text: #FF7468; }
-.over-badge { display: inline-block; margin-top: 2px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 0.01em; background: #07162B; color: var(--over-budget-text); }
-.cat-ring .over-badge { background: rgba(255, 255, 255, 0.08); }
 .over-text { color: var(--over-budget-text); font-weight: 700; }
 .set-bar.over i { background: var(--over-budget); }
 .dial-note { display: block; font-size: 12px; color: rgba(255, 255, 255, 0.9); margin-top: 2px; text-wrap: balance; }
@@ -1551,7 +1544,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; }
 .toast.has-action.hidden { display: none; }
 .toast-action { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.icon-credit { text-align: center; margin-top: 4px; }
+.icon-credit { margin-top: 4px; }
 /* Home tiles on a phone 320 wide: a smaller round mark, so the figure keeps its sign */
 /* Home tiles on a phone 350 wide or less: the mark goes above the text, so "Transportation" and
    "648,00 €" each get the full width of the tile and nothing breaks or loses its cents (Uma, batch C) */
@@ -1802,3 +1795,68 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .stats-cut-note { margin: 8px 4px 0; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Pluty v49 (17 Dec 2026), ported in batch E (20 Dec): one style like Home, Kai's style audit,
+   approved by Debora for Pluty on https://claude.ai/artifact/LLV4cXbz56Y2rc1ghturGf and for Casa
+   in the port plan of 18 Dec. These rules come last so they win. */
+/* 1 one kind of box: filled like the Home tiles, no border (the loans too, Casa only) */
+.set-card, .pro-list, .cv-card, .loan-card:not(.settled) { background: var(--card); border: 0; border-radius: 20px; }
+.tile, .who-paid-card, .summary-row, .amt-row { border: 0; }
+.who-paid-card, .summary-row { border-radius: 20px; }
+.summary-row { padding: 14px 16px; }
+.amt-row:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+#view-convert .cv-card:focus-within { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45); }
+.btn-secondary { background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 16px; }
+/* 2 the same top card as "Spent" on Expenses and on a category */
+.hero-card {
+  position: relative; margin-top: 16px; padding: 18px 16px 16px;
+  border-radius: 26px; border: 1px solid rgba(255, 255, 255, 0.20);
+  background: linear-gradient(160deg, rgba(11, 37, 80, 0.30), rgba(11, 37, 80, 0.42));
+  display: flex; flex-direction: column; text-align: left;
+}
+.hero-card .sc-change { margin-top: 10px; }
+.hero-card .sc-pill { padding: 3px 10px; }
+.hero-card .sc-facts { margin-top: 0; padding-top: 14px; }
+.exp-hero { display: block; text-align: left; padding: 0 0 18px; }
+#view-category .category-wheel-wrap { display: block; padding: 0; }
+.hero-bar { display: block; height: 6px; margin-top: 12px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.hero-bar i { display: block; height: 100%; border-radius: 3px; }
+.hero-bar.over i { background: var(--over-budget); }
+.cat-hero .cat-badge { top: 16px; right: 16px; }
+#app[data-view="category"] {
+  background: linear-gradient(180deg,
+    #5CC8FF env(safe-area-inset-top, 0px),
+    #0B84D8 calc(140px + env(safe-area-inset-top, 0px)),
+    #0A3566 calc(330px + env(safe-area-inset-top, 0px)),
+    #07162B calc(520px + env(safe-area-inset-top, 0px))) no-repeat #07162B;
+}
+/* on the light blue a screen title is navy, as in Settings and Convert */
+#category-title { color: #06213F; }
+/* Convert sits on the light blue: its two boxes take the glass of the top cards (Uma, v49) */
+#view-convert .cv-card { border: 1px solid rgba(255, 255, 255, 0.20); border-radius: 26px; background: linear-gradient(160deg, rgba(11, 37, 80, 0.30), rgba(11, 37, 80, 0.42)); }
+#view-convert .cv-lab { color: rgba(255, 255, 255, 0.92); }
+/* 3 Stats tiles are the Home tile; the picked one gets a white edge */
+.category-card.stats-tile { padding-top: 10px; gap: 12px; }
+.category-card.stats-tile.active { box-shadow: inset 0 0 0 2px #FFFFFF; }
+@media (max-width: 350px) { .category-card.stats-tile { gap: 10px; } }
+/* 4 one control kit: the track and chip of the dates sheet for every switch */
+.toggle-group { background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 14px; padding: 4px; gap: 2px; overflow: visible; }
+.toggle-btn { border-radius: 11px; }
+input[type="text"], input[type="number"], input[type="date"] { background: var(--card); border-color: transparent; border-radius: 16px; }
+.cv-add { border-radius: 16px; }
+.set-btn.quiet { background: rgba(255, 255, 255, 0.12); border: 0; }
+/* 5 figures in white, and the Home dot legend */
+.cv-num.res, .amt-conv { color: var(--ink); }
+.facts.legend { display: grid; grid-template-columns: minmax(0, max-content) max-content; justify-content: center; align-items: baseline; column-gap: 14px; row-gap: 6px; height: auto; min-height: 0; margin: 14px 4px 6px; }
+.facts.legend > div { display: contents; }
+.facts.legend span { display: inline-flex; align-items: center; gap: 8px; padding: 0; font-size: 14px; font-weight: 400; line-height: 1.3; color: rgba(255, 255, 255, 0.88); text-align: left; }
+.facts.legend span i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.facts.legend strong { font-size: 16px; font-weight: 600; white-space: nowrap; }
+/* parked from batch D (Uma): the X of the white sheet sits as far from the edge as the title,
+   and at 320 the three legend keys stay on one line */
+.modal-sheet.sheet-white .sheet-close { margin-right: 0; }
+@media (max-width: 350px) {
+  .hs-legend { gap: 10px; font-size: 12px; }
+  .hs-legend span { gap: 5px; }
+  .hs-legend i.now, .hs-legend i.prev { width: 14px; }
+}
